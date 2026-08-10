@@ -1,19 +1,31 @@
 import { NextRequest, NextResponse } from "next/server"
+import { prisma } from "@/lib/db/client"
 
-// Elistas are user-specific shopping lists stored client-side.
-// This stub exists so the offline sync engine has a valid endpoint to call.
-// If you add an Elista model to Prisma later, replace this with Prisma calls.
-
-export async function GET() {
-  return NextResponse.json({ data: [] })
+export async function GET(req: NextRequest) {
+  const userId = req.nextUrl.searchParams.get("userId")
+  if (!userId) return NextResponse.json({ data: [] })
+  const data = await prisma.elista.findMany({ where: { userId }, orderBy: { createdAt: "desc" } })
+  return NextResponse.json({ data })
 }
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
-    // No-op server side — elistas are client-only for now
-    return NextResponse.json({ data: { id: body.id ?? `elista_${Date.now()}` } })
+    const { id, ...rest } = body
+    if (id) {
+      const updated = await prisma.elista.update({ where: { id }, data: rest })
+      return NextResponse.json({ data: updated })
+    }
+    const created = await prisma.elista.create({ data: rest })
+    return NextResponse.json({ data: created })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 })
   }
+}
+
+export async function DELETE(req: NextRequest) {
+  const id = req.nextUrl.searchParams.get("id")
+  if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 })
+  await prisma.elista.delete({ where: { id } })
+  return NextResponse.json({ ok: true })
 }
