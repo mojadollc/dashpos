@@ -46,6 +46,7 @@ import {
   invalidateReports,
   type ReportsData,
 } from "@/lib/reports/reports-store"
+import { toPHDateString, todayStartPH } from "@/lib/ph-time"
 import { getMemCache as getPosMemCache } from "@/lib/pos/product-store"
 import type { Sale, EWalletTransaction, Product } from "@/lib/firebase/types"
 
@@ -214,8 +215,9 @@ function exportInventorySnapshot(products: Product[], label: string) {
 // ── Page ───────────────────────────────────────────────────────────────────────
 
 // Default 7-day range — computed once at module level, stable reference
+// Uses PH timezone so the "from" date is correct regardless of browser timezone
 const DEFAULT_RANGE = {
-  from: (() => { const d = new Date(); d.setDate(d.getDate() - 6); d.setHours(0,0,0,0); return d })()
+  from: (() => { const d = new Date(todayStartPH()); d.setDate(d.getDate() - 6); return d })()
   , to: new Date()
 }
 
@@ -236,6 +238,7 @@ export default function ReportsPage() {
       return c === "tobacco" || c === "cigarette" || c === "cigarettes" || c.includes("tobacco") || c.includes("cigarette")
     }).map(p => p.id!))
   })
+  const [tobaccoIdsFromApi, setTobaccoIdsFromApi] = useState<Set<string>>(new Set())
   const [isLoading, setIsLoading] = useState(!cached)
   const [loadError, setLoadError] = useState<string | null>(null)
   const productsLoadedRef = useRef<string>("")
@@ -286,6 +289,17 @@ export default function ReportsPage() {
       }
     }
 
+    // Always fetch tobacco product IDs from the API to ensure today's card is accurate
+    const tobaccoParams = new URLSearchParams({ storeId })
+    fetch(`/api/reports/tobacco?${tobaccoParams}`)
+      .then(r => r.json())
+      .then(({ data }) => {
+        if (data?.grossIncome) {
+          setTobaccoIdsFromApi(new Set(data.grossIncome.map((r: { productId: string }) => r.productId)))
+        }
+      })
+      .catch(() => {})
+
     return unsub
   }, [dateRange])
 
@@ -315,21 +329,23 @@ export default function ReportsPage() {
   }, [sales, ewalletTransactions, billPayments])
 
   const today = useMemo(() => {
-    const todayStart = new Date(); todayStart.setHours(0, 0, 0, 0)
+    // Use PH midnight so "today" is correct regardless of browser timezone
+    const todayStart = todayStartPH()
     const activeTodaySales = sales.filter(s => {
       if (s.status === "voided") return false
-      const d = new Date(s.createdAt)
+      const d = new Date(s.createdAt as any)
       return d >= todayStart
     })
-    const todayEwallet = ewalletTransactions.filter(t => new Date(t.createdAt) >= todayStart)
+    const todayEwallet = ewalletTransactions.filter(t => new Date(t.createdAt as any) >= todayStart)
     const gross = activeTodaySales.reduce((sum, s) => sum + s.total, 0)
     const profit = activeTodaySales.reduce((sum, s) => sum + s.profit, 0)
     const txCount = activeTodaySales.length
     const itemsSold = activeTodaySales.reduce((sum, s) => sum + s.items.reduce((n, i) => n + i.quantity, 0), 0)
     const eGross = todayEwallet.reduce((sum, t) => sum + t.amount, 0)
     const eProfit = todayEwallet.reduce((sum, t) => sum + Math.abs(t.profit), 0)
-    const tobaccoGross  = activeTodaySales.reduce((sum, s) => sum + s.items.filter(i => tobaccoProductIds.has(i.productId)).reduce((p, i) => p + i.subtotal, 0), 0)
-    const tobaccoProfit = activeTodaySales.reduce((sum, s) => sum + s.items.filter(i => tobaccoProductIds.has(i.productId)).reduce((p, i) => p + (i.price - i.cost) * i.quantity, 0), 0)
+    const effectiveTobaccoIds = tobaccoIdsFromApi.size > 0 ? tobaccoIdsFromApi : tobaccoProductIds
+    const tobaccoGross  = activeTodaySales.reduce((sum, s) => sum + s.items.filter(i => effectiveTobaccoIds.has(i.productId)).reduce((p, i) => p + i.subtotal, 0), 0)
+    const tobaccoProfit = activeTodaySales.reduce((sum, s) => sum + s.items.filter(i => effectiveTobaccoIds.has(i.productId)).reduce((p, i) => p + (i.price - i.cost) * i.quantity, 0), 0)
     const topItems = Object.values(
       activeTodaySales.flatMap(s => s.items).reduce((acc, i) => {
         if (!acc[i.productId]) acc[i.productId] = { name: i.productName, qty: 0, revenue: 0 }
@@ -339,7 +355,7 @@ export default function ReportsPage() {
       }, {} as Record<string, { name: string; qty: number; revenue: number }>)
     ).sort((a, b) => b.qty - a.qty).slice(0, 5)
     return { gross, profit, txCount, itemsSold, eGross, eProfit, tobaccoGross, tobaccoProfit, topItems }
-  }, [sales, ewalletTransactions, tobaccoProductIds])
+  }, [sales, ewalletTransactions, tobaccoProductIds, tobaccoIdsFromApi])
   const todayFormatted = new Date().toLocaleDateString("en-PH", { weekday: "long", year: "numeric", month: "long", day: "numeric" })
 
   const rangeLabel = `${dateRange.from.toLocaleDateString("en-CA")}_to_${dateRange.to.toLocaleDateString("en-CA")}`

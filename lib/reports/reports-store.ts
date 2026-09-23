@@ -16,6 +16,7 @@
 
 import { getDB } from "@/lib/offline/db"
 import { getStoreId } from "@/lib/store-id"
+import { toPHDateString } from "@/lib/ph-time"
 import type { Sale, EWalletTransaction } from "@/lib/firebase/types"
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -40,7 +41,7 @@ const STALE_MS = 2 * 60 * 1000
 
 function rangeKey(dateRange?: { from: Date; to: Date }): string {
   if (!dateRange) return "default"
-  return `${dateRange.from.toLocaleDateString("en-CA")}_${dateRange.to.toLocaleDateString("en-CA")}`
+  return `${toPHDateString(dateRange.from)}_${toPHDateString(dateRange.to)}`
 }
 
 // ── Subscribers ───────────────────────────────────────────────────────────────
@@ -134,8 +135,8 @@ async function fetchReports(
 ): Promise<ReportsData> {
   const key = rangeKey(dateRange)
   const params = new URLSearchParams({ storeId })
-  if (dateRange?.from) params.set("from", dateRange.from.toLocaleDateString("en-CA"))
-  if (dateRange?.to) params.set("to", dateRange.to.toLocaleDateString("en-CA"))
+  if (dateRange?.from) params.set("from", toPHDateString(dateRange.from))
+  if (dateRange?.to) params.set("to", toPHDateString(dateRange.to))
 
   const [salesRes, ewalletRes, billsRes] = await Promise.allSettled([
     fetch(`/api/sales?${params}`).then(r => r.json()),

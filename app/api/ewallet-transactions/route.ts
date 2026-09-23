@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db/client"
-import { startOfDayPH, endOfDayPH } from "@/lib/ph-time"
+import { startOfDayPH, endOfDayPH, toPHDateString } from "@/lib/ph-time"
 
 export async function GET(req: NextRequest) {
   try {
@@ -12,8 +12,7 @@ export async function GET(req: NextRequest) {
     if (from && to) {
       where.createdAt = { gte: startOfDayPH(from), lte: endOfDayPH(to) }
     } else {
-      const d = new Date(); d.setDate(d.getDate() - 6); d.setHours(0,0,0,0)
-      where.createdAt = { gte: d }
+      where.createdAt = { gte: startOfDayPH(toPHDateString(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000))) }
     }
     const items = await prisma.eWalletTransaction.findMany({ where, orderBy: { createdAt: "desc" }, take: 5000 })
     return NextResponse.json({ data: items }, { headers: { "Cache-Control": "private, max-age=30, stale-while-revalidate=60" } })

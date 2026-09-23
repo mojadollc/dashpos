@@ -12,6 +12,9 @@ export async function GET(req: NextRequest) {
     const where: any = { storeId }
     if (from && to) {
       where.createdAt = { gte: startOfDayPH(from), lte: endOfDayPH(to) }
+    } else {
+      // fallback: last 7 days in PH time
+      where.createdAt = { gte: startOfDayPH(toPHDateString(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000))) }
     }
     if (summary) {
       const rows = await prisma.sale.findMany({
@@ -19,13 +22,6 @@ export async function GET(req: NextRequest) {
         select: { total: true, status: true },
       })
       return NextResponse.json({ data: rows }, { headers: { "Cache-Control": "private, max-age=60" } })
-    }
-    if (from && to) {
-      where.createdAt = { gte: startOfDayPH(from), lte: endOfDayPH(to) }
-    } else {
-      // fallback: last 7 days
-      const d = new Date(); d.setDate(d.getDate() - 6); d.setHours(0,0,0,0)
-      where.createdAt = { gte: d }
     }
     const limit = (from && to) ? 5000 : 500
     const items = await prisma.sale.findMany({ where, include: { items: true }, orderBy: { createdAt: "desc" }, take: limit })

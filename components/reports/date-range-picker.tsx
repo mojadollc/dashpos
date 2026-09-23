@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { todayStartPH, toPHDateString } from "@/lib/ph-time"
 
 interface DateRangePickerProps {
   dateRange: { from: Date; to: Date }
@@ -22,14 +23,22 @@ function yearRange(year: number) {
   }
 }
 
+// Helper: yesterday start/end anchored to PH timezone
+function yesterdayPH() {
+  const todayPH = todayStartPH()
+  const yStart = new Date(todayPH.getTime() - 24 * 60 * 60 * 1000)
+  const yEnd   = new Date(yStart.getTime() + 24 * 60 * 60 * 1000 - 1)
+  return { from: yStart, to: yEnd }
+}
+
 const PRESETS = [
-  { label: "Today",      range: () => { const d = new Date(); d.setHours(0,0,0,0); return { from: d, to: new Date() } } },
-  { label: "Yesterday",  range: () => { const d = subDays(new Date(),1); d.setHours(0,0,0,0); const e=new Date(d); e.setHours(23,59,59,999); return { from:d, to:e } } },
-  { label: "7 Days",     range: () => ({ from: subDays(new Date(), 6), to: new Date() }) },
-  { label: "30 Days",    range: () => ({ from: subDays(new Date(), 29), to: new Date() }) },
-  { label: "This Week",  range: () => ({ from: startOfWeek(new Date(), { weekStartsOn: 1 }), to: new Date() }) },
-  { label: "This Month", range: () => ({ from: startOfMonth(new Date()), to: new Date() }) },
-  { label: "Last Month", range: () => { const s = startOfMonth(subMonths(new Date(),1)); return { from: s, to: endOfMonth(s) } } },
+  { label: "Today",      range: () => ({ from: todayStartPH(), to: new Date() }) },
+  { label: "Yesterday",  range: () => yesterdayPH() },
+  { label: "7 Days",     range: () => ({ from: subDays(todayStartPH(), 6), to: new Date() }) },
+  { label: "30 Days",    range: () => ({ from: subDays(todayStartPH(), 29), to: new Date() }) },
+  { label: "This Week",  range: () => ({ from: startOfWeek(todayStartPH(), { weekStartsOn: 1 }), to: new Date() }) },
+  { label: "This Month", range: () => ({ from: startOfMonth(todayStartPH()), to: new Date() }) },
+  { label: "Last Month", range: () => { const s = startOfMonth(subMonths(todayStartPH(), 1)); return { from: s, to: endOfMonth(s) } } },
   { label: "All Time",   range: () => ({ from: new Date(2020, 0, 1), to: new Date() }) },
 ]
 

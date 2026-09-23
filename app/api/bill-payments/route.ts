@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db/client"
 import { randomUUID } from "crypto"
-import { startOfDayPH, endOfDayPH } from "@/lib/ph-time"
+import { startOfDayPH, endOfDayPH, toPHDateString } from "@/lib/ph-time"
 
 const XENDIT_OTC_CHANNELS = ["CEBUANA", "LBC"]
 
@@ -52,8 +52,7 @@ export async function GET(req: NextRequest) {
     if (from) where.createdAt.gte = startOfDayPH(from)
     if (to) where.createdAt.lte = endOfDayPH(to)
   } else {
-    const d = new Date(); d.setDate(d.getDate() - 6); d.setHours(0,0,0,0)
-    where.createdAt = { gte: d }
+    where.createdAt = { gte: startOfDayPH(toPHDateString(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000))) }
   }
 
   const data = await prisma.billPayment.findMany({ where, orderBy: { createdAt: "desc" }, take: 1000 })

@@ -3,6 +3,7 @@
 import { useMemo, useEffect, useState } from "react"
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis, ResponsiveContainer, Tooltip, Legend } from "recharts"
 import type { Sale, EWalletTransaction } from "@/lib/firebase/types"
+import { toPHDateString } from "@/lib/ph-time"
 
 interface ProfitChartProps {
   sales: Sale[]
@@ -70,11 +71,13 @@ export function ProfitChart({ sales, ewalletTransactions, isLoading, tobaccoProd
     const map = new Map<string, { date: string; ts: number; sales: number; ewallet: number; tobacco: number; total: number }>()
 
     for (const sale of sales) {
-      if (sale.status === "voided") continue
+      if ((sale.status as string) === "voided") continue
       const d = new Date(sale.createdAt as any)
-      const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric" })
-      const ts = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-      const entry = map.get(date) || { date, ts, sales: 0, ewallet: 0, tobacco: 0, total: 0 }
+      // Group by PH date so sales at 11pm PHT don't bleed into the next UTC day
+      const phDateStr = toPHDateString(d)
+      const date = new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" })
+      const ts = new Date(phDateStr + "T00:00:00+08:00").getTime()
+      const entry = map.get(phDateStr) || { date, ts, sales: 0, ewallet: 0, tobacco: 0, total: 0 }
 
       const saleProfit = sale.profit
       const tobaccoProfit = sale.items
@@ -84,17 +87,18 @@ export function ProfitChart({ sales, ewalletTransactions, isLoading, tobaccoProd
       entry.sales   += saleProfit
       entry.tobacco += tobaccoProfit
       entry.total   += saleProfit
-      map.set(date, entry)
+      map.set(phDateStr, entry)
     }
 
     for (const t of ewalletTransactions) {
       const d = new Date(t.createdAt as any)
-      const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric" })
-      const ts = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-      const entry = map.get(date) || { date, ts, sales: 0, ewallet: 0, tobacco: 0, total: 0 }
+      const phDateStr = toPHDateString(d)
+      const date = new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" })
+      const ts = new Date(phDateStr + "T00:00:00+08:00").getTime()
+      const entry = map.get(phDateStr) || { date, ts, sales: 0, ewallet: 0, tobacco: 0, total: 0 }
       entry.ewallet += Math.abs(t.profit)
       entry.total   += Math.abs(t.profit)
-      map.set(date, entry)
+      map.set(phDateStr, entry)
     }
 
     return Array.from(map.values())
