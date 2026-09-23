@@ -46,7 +46,7 @@ import {
   invalidateReports,
   type ReportsData,
 } from "@/lib/reports/reports-store"
-import { toPHDateString, todayStartPH } from "@/lib/ph-time"
+import { todayStartPH } from "@/lib/ph-time"
 import { getMemCache as getPosMemCache } from "@/lib/pos/product-store"
 import type { Sale, EWalletTransaction, Product } from "@/lib/firebase/types"
 
@@ -289,11 +289,13 @@ export default function ReportsPage() {
       }
     }
 
-    // Always fetch tobacco product IDs from the API to ensure today's card is accurate
+    // Fetch tobacco product IDs from the API — no date filter needed, just need the IDs
+    // Run once per storeId, not per dateRange change
     const tobaccoParams = new URLSearchParams({ storeId })
     fetch(`/api/reports/tobacco?${tobaccoParams}`)
       .then(r => r.json())
       .then(({ data }) => {
+        // grossIncome contains ALL tobacco products (even with 0 sales) — use as ID source
         if (data?.grossIncome) {
           setTobaccoIdsFromApi(new Set(data.grossIncome.map((r: { productId: string }) => r.productId)))
         }
@@ -309,7 +311,7 @@ export default function ReportsPage() {
   }
 
   const stats = useMemo(() => {
-    const activeSales = sales.filter(s => s.status !== "voided")
+    const activeSales = sales.filter(s => (s.status as string) !== "voided")
     const salesGross = activeSales.reduce((sum, s) => sum + s.total, 0)
     const salesProfit = activeSales.reduce((sum, s) => sum + s.profit, 0)
     const ewalletGross = ewalletTransactions.reduce((sum, t) => sum + t.amount, 0)
@@ -332,7 +334,7 @@ export default function ReportsPage() {
     // Use PH midnight so "today" is correct regardless of browser timezone
     const todayStart = todayStartPH()
     const activeTodaySales = sales.filter(s => {
-      if (s.status === "voided") return false
+      if ((s.status as string) === "voided") return false
       const d = new Date(s.createdAt as any)
       return d >= todayStart
     })
@@ -594,7 +596,7 @@ export default function ReportsPage() {
           <MobileSectionHeader title="Profit Tracker" />
           <MobileCard>
             <div className="p-4">
-              <ProfitChart sales={sales} ewalletTransactions={ewalletTransactions} isLoading={isLoading} tobaccoProductIds={tobaccoProductIds} />
+              <ProfitChart sales={sales} ewalletTransactions={ewalletTransactions} isLoading={isLoading} tobaccoProductIds={tobaccoIdsFromApi.size > 0 ? tobaccoIdsFromApi : tobaccoProductIds} />
             </div>
           </MobileCard>
         </div>
@@ -751,7 +753,7 @@ export default function ReportsPage() {
             <CardDescription className="text-xs">Daily profit breakdown from sales and e-wallet transactions</CardDescription>
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <ProfitChart sales={sales} ewalletTransactions={ewalletTransactions} isLoading={isLoading} tobaccoProductIds={tobaccoProductIds} />
+            <ProfitChart sales={sales} ewalletTransactions={ewalletTransactions} isLoading={isLoading} tobaccoProductIds={tobaccoIdsFromApi.size > 0 ? tobaccoIdsFromApi : tobaccoProductIds} />
           </CardContent>
         </Card>
 
