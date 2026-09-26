@@ -33,7 +33,7 @@ export default function HomePage() {
   const [plansLoading, setPlansLoading] = useState(true)
 
   useEffect(() => {
-    if (!loading && user) router.push("/home")
+    if (!loading && user) router.push("/pos")
   }, [user, loading, router])
 
   useEffect(() => {
@@ -98,7 +98,7 @@ export default function HomePage() {
                 </Link>
                 <Link href="/login">
                   <Button size="lg" variant="outline" className="border-slate-300 text-slate-700 hover:bg-slate-50 text-base px-8 h-13 rounded-xl">
-                    Staff Login <ChevronRight className="h-4 w-4 ml-1" />
+                    Login <ChevronRight className="h-4 w-4 ml-1" />
                   </Button>
                 </Link>
               </div>
@@ -454,7 +454,7 @@ export default function HomePage() {
             </Link>
             <Link href="/login">
               <Button size="lg" variant="outline" className="border-slate-700 text-slate-300 hover:bg-slate-800 text-base px-10 h-14 rounded-xl">
-                Staff Login
+                Login
               </Button>
             </Link>
           </div>
@@ -490,8 +490,7 @@ export default function HomePage() {
             <div>
               <h4 className="font-semibold text-slate-900 mb-3 text-sm">Account</h4>
               <ul className="space-y-2 text-sm text-slate-500">
-                <li><Link href="/dashboard" className="hover:text-slate-900 transition-colors">Owner Login</Link></li>
-                <li><Link href="/login" className="hover:text-slate-900 transition-colors">Staff Login</Link></li>
+                <li><Link href="/login" className="hover:text-slate-900 transition-colors">Login</Link></li>
               </ul>
             </div>
           </div>

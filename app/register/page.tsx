@@ -1,8 +1,8 @@
 "use client"
 
-import { useState } from "react"
-import Link from "next/link"
-import { Loader2, CheckCircle2, Copy, ArrowRight } from "lucide-react"
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { Loader2, CheckCircle2, Copy } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
 
@@ -19,18 +19,29 @@ interface SuccessData {
   storeId: string
   ownerPin: string
   storeName: string
+  ownerEmail: string
 }
 
 const BUSINESS_TYPES = ["Sari-sari Store", "Grocery", "Pharmacy", "Bakery", "Restaurant", "Clothing", "Hardware", "Other"]
 
 export default function RegisterPage() {
+  const router = useRouter()
   const { toast } = useToast()
   const [form, setForm] = useState<FormData>({
     ownerName: "", ownerEmail: "", storeName: "", phone: "", businessType: "Sari-sari Store", referralCode: "",
   })
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState<SuccessData | null>(null)
+  const [countdown, setCountdown] = useState(10)
   const [errors, setErrors] = useState<Partial<FormData>>({})
+
+  // Auto-redirect after success
+  useEffect(() => {
+    if (!success) return
+    if (countdown <= 0) { router.push("/login"); return }
+    const t = setTimeout(() => setCountdown(c => c - 1), 1000)
+    return () => clearTimeout(t)
+  }, [success, countdown, router])
 
   const validate = () => {
     const e: Partial<FormData> = {}
@@ -46,22 +57,21 @@ export default function RegisterPage() {
     if (!validate()) return
     setLoading(true)
     try {
-      // Get free plan ID first
-      const plansRes = await fetch("/api/management/plans")
-      const plansJson = await plansRes.json()
-      const freePlan = (plansJson.data ?? []).find((p: any) => p.price === 0) ?? plansJson.data?.[0]
-
-      if (!freePlan) {
-        toast({ title: "Setup error", description: "No subscription plan found. Contact support.", variant: "destructive" })
-        return
-      }
+      // Get free plan, fallback to creating without planId
+      let planId = "", planName = "Free"
+      try {
+        const plansRes = await fetch("/api/management/plans")
+        const plansJson = await plansRes.json()
+        const freePlan = (plansJson.data ?? []).find((p: any) => p.price === 0) ?? plansJson.data?.[0]
+        if (freePlan) { planId = freePlan.id; planName = freePlan.name }
+      } catch {}
 
       const res = await fetch("/api/create-free-subscription", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          planId: freePlan.id,
-          planName: freePlan.name,
+          planId: planId || "free",
+          planName,
           ownerName: form.ownerName.trim(),
           ownerEmail: form.ownerEmail.trim().toLowerCase(),
           storeName: form.storeName.trim(),
@@ -77,7 +87,6 @@ export default function RegisterPage() {
         return
       }
 
-      // Fetch the owner PIN from the newly created store user
       const ownerRes = await fetch(`/api/store-owner?externalId=${data.externalId}`)
       const ownerJson = await ownerRes.json()
 
@@ -85,6 +94,7 @@ export default function RegisterPage() {
         storeId: data.externalId,
         ownerPin: ownerJson.data?.pin ?? "Check your email",
         storeName: form.storeName.trim(),
+        ownerEmail: form.ownerEmail.trim().toLowerCase(),
       })
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" })
@@ -126,13 +136,23 @@ export default function RegisterPage() {
             Welcome to Payroo, <strong>{success.storeName}</strong>! Save your credentials below.
           </p>
 
-          <div className="w-full space-y-3 mb-8">
+          <div className="w-full space-y-3 mb-6">
             <div className="bg-white/70 rounded-2xl p-4 flex items-center justify-between">
               <div className="text-left">
                 <p className="text-[11px] font-bold text-amber-900/50 uppercase tracking-widest">Store ID</p>
                 <p className="text-[28px] font-black text-amber-950 tracking-widest">{success.storeId}</p>
               </div>
               <button onClick={() => copy(success.storeId, "Store ID")} className="p-2 rounded-xl bg-amber-900/10 text-amber-900/60 hover:bg-amber-900/20">
+                <Copy className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="bg-white/70 rounded-2xl p-4 flex items-center justify-between">
+              <div className="text-left">
+                <p className="text-[11px] font-bold text-amber-900/50 uppercase tracking-widest">Email</p>
+                <p className="text-[16px] font-bold text-amber-950">{success.ownerEmail}</p>
+              </div>
+              <button onClick={() => copy(success.ownerEmail, "Email")} className="p-2 rounded-xl bg-amber-900/10 text-amber-900/60 hover:bg-amber-900/20">
                 <Copy className="h-4 w-4" />
               </button>
             </div>
@@ -149,14 +169,16 @@ export default function RegisterPage() {
           </div>
 
           <p className="text-[12px] text-amber-900/50 mb-6">
-            A welcome email with these credentials has been sent to your email address.
+            A welcome email with these credentials has been sent to your inbox.
           </p>
 
-          <Link href="/login" className="w-full">
-            <Button size="lg" className="w-full h-14 text-[16px] font-bold rounded-2xl bg-amber-900 hover:bg-amber-800 text-amber-50 border-0">
-              Go to Login <ArrowRight className="h-4 w-4 ml-2" />
-            </Button>
-          </Link>
+          <Button
+            size="lg"
+            className="w-full h-14 text-[16px] font-bold rounded-2xl bg-amber-900 hover:bg-amber-800 text-amber-50 border-0"
+            onClick={() => router.push("/login")}
+          >
+            Go to Login ({countdown}s)
+          </Button>
         </div>
       </div>
     )
@@ -172,7 +194,7 @@ export default function RegisterPage() {
           </div>
           <p className="text-[13px] font-semibold text-amber-900/50 uppercase tracking-widest mb-1">Payroo POS</p>
           <h1 className="text-[28px] font-black text-amber-950 leading-tight">Create your store 🏪</h1>
-          <p className="text-[14px] text-amber-900/60 mt-1">Register as a store owner — free to start</p>
+          <p className="text-[14px] text-amber-900/60 mt-1">Register your store — free to start</p>
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 flex-1">
@@ -207,7 +229,7 @@ export default function RegisterPage() {
 
           <p className="text-center text-[13px] text-amber-900/50 mt-2">
             Already have an account?{" "}
-            <Link href="/login" className="text-amber-900 font-semibold underline underline-offset-2">Sign in</Link>
+            <a href="/login" className="text-amber-900 font-semibold underline underline-offset-2">Sign in</a>
           </p>
         </form>
 

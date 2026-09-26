@@ -11,7 +11,7 @@ import type { SubscriptionFeatures } from "@/lib/firebase/types"
 // Add new protected routes here — this is the ONLY place you need to update
 // when adding new pages to the system.
 
-const PUBLIC_ROUTES = ["/", "/subscription", "/login", "/dashboard", "/payment/success", "/payment/failed", "/affiliate"]
+const PUBLIC_ROUTES = ["/", "/subscription", "/login", "/register", "/dashboard", "/payment/success", "/payment/failed", "/affiliate"]
 const SUPERADMIN_ROUTES = ["/management", "/setup"]
 
 // Prefix-based public routes (customer-facing delivery pages)

@@ -30,9 +30,10 @@ export async function POST(req: NextRequest) {
 
     const externalId = String(Math.floor(100000 + Math.random() * 900000))
 
-    const plan = await prisma.subscriptionPlan.findUnique({ where: { id: planId } })
+    const plan = planId !== "free" ? await prisma.subscriptionPlan.findUnique({ where: { id: planId } }) : null
     const planTier = (plan?.tier ?? "basic") as any
     const planFeatures = (plan?.features ?? {}) as any
+    const resolvedPlanId = plan?.id ?? null
 
     const now = new Date()
     const endDate = new Date(now.getFullYear() + 10, now.getMonth(), now.getDate())
@@ -49,7 +50,7 @@ export async function POST(req: NextRequest) {
           storeName,
           businessType: businessType || "retail",
           phone: phone || "",
-          planId,
+          planId: resolvedPlanId,
           tier: planTier,
           features: planFeatures,
           status: "active",

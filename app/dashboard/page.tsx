@@ -92,7 +92,7 @@ export default function DashboardPage() {
 
       login(ownerUser)
       toast({ title: `Welcome, ${subscription.ownerName}!`, description: `${subscription.storeName} — ${subscription.tier} plan` })
-      router.push("/home")
+      router.push("/pos")
     } catch (err: any) {
       setError(err.message || "Login failed. Please try again.")
     } finally {

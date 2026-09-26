@@ -52,11 +52,8 @@ export function HomeNavbar() {
             <Link href="/management">
               <Button variant="ghost" size="sm">Management</Button>
             </Link>
-            <Link href="/dashboard">
-              <Button variant="ghost" size="sm">Owner Login</Button>
-            </Link>
             <Link href="/login">
-              <Button variant="outline" size="sm">Staff Login</Button>
+              <Button variant="outline" size="sm">Login</Button>
             </Link>
             <Link href="#pricing">
               <Button size="sm">Get Started</Button>
@@ -83,11 +80,8 @@ export function HomeNavbar() {
             <Link href="/affiliate" onClick={() => setMobileOpen(false)}>
               <Button variant="outline" className="w-full">🎁 Earn ₱150 — Affiliate</Button>
             </Link>
-            <Link href="/dashboard" onClick={() => setMobileOpen(false)}>
-              <Button variant="outline" className="w-full">Owner Login</Button>
-            </Link>
             <Link href="/login" onClick={() => setMobileOpen(false)}>
-              <Button variant="ghost" className="w-full">Staff Login</Button>
+              <Button variant="outline" className="w-full">Login</Button>
             </Link>
             <Link href="/management" onClick={() => setMobileOpen(false)}>
               <Button variant="ghost" className="w-full">Management</Button>

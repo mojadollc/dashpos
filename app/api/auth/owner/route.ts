@@ -6,12 +6,16 @@ export async function POST(req: NextRequest) {
     const { email, pin } = await req.json()
     if (!email || !pin) return NextResponse.json({ error: "Missing fields" }, { status: 400 })
 
+    const identifier = email.toLowerCase().trim()
+    // Support login by Store ID (numeric) or email
     const sub = await prisma.customerSubscription.findFirst({
-      where: { ownerEmail: email.toLowerCase().trim() },
+      where: /^\d+$/.test(identifier)
+        ? { externalId: identifier }
+        : { ownerEmail: identifier },
       orderBy: { createdAt: "desc" },
     })
 
-    if (!sub) return NextResponse.json({ error: "Email not found. Please check and try again." }, { status: 404 })
+    if (!sub) return NextResponse.json({ error: "Store ID or email not found. Please check and try again." }, { status: 404 })
 
     if (sub.status === "pending") return NextResponse.json({ error: "Your payment is still being processed. Please wait a few minutes and try again." }, { status: 403 })
     if (sub.status !== "active") return NextResponse.json({ error: `Your subscription is ${sub.status}. Please renew or contact support.` }, { status: 403 })
