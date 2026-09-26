@@ -83,10 +83,13 @@ export function useSubscription(): SubscriptionState {
 function useSubscriptionInternal(): SubscriptionState {
   const [state, setState] = useState<SubscriptionState>(() => {
     if (typeof window === "undefined") return EMPTY_STATE
-    // Only use cache if there's an active session (pos_ext_id set)
     const hasSession = !!localStorage.getItem("pos_ext_id")
     if (!hasSession) return { ...EMPTY_STATE, loading: false }
-    return readCache() ?? EMPTY_STATE
+    // Only use cache as initial state if it shows active — never block on stale expired cache.
+    // The API refresh will always run and overwrite this.
+    const cached = readCache()
+    if (cached?.isActive) return cached
+    return EMPTY_STATE
   })
 
   const refresh = useCallback(async () => {

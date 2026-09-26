@@ -64,7 +64,10 @@ export function useSubscription() {
     if (typeof window === "undefined") {
       return { loading: true, isActive: false, isDeactivated: false, tier: null, features: DEFAULT_FEATURES, storeName: null, businessType: null, ownerName: null, ownerEmail: null, endDate: null, externalId: null }
     }
-    return readCache() ?? { loading: true, isActive: false, isDeactivated: false, tier: null, features: DEFAULT_FEATURES, storeName: null, businessType: null, ownerName: null, ownerEmail: null, endDate: null, externalId: null }
+    // Only use cache as initial state if it shows active — never block on stale expired cache.
+    const cached = readCache()
+    if (cached?.isActive) return cached
+    return { loading: true, isActive: false, isDeactivated: false, tier: null, features: DEFAULT_FEATURES, storeName: null, businessType: null, ownerName: null, ownerEmail: null, endDate: null, externalId: null }
   })
 
   const refresh = useCallback(async () => {

@@ -41,8 +41,8 @@ export function setSession(s: PosSession) {
   localStorage.setItem("pos_main_ext_id", s.mainExternalId)
   localStorage.setItem("storeName", s.storeName)
   localStorage.setItem("pos_main_store_name", s.storeName)
-  // Write pos_subscription so useSubscription hook reads correct data immediately
-  localStorage.setItem("pos_subscription", JSON.stringify({
+  // Write subscription cache so useSubscription hook reads correct data immediately
+  const subCache = JSON.stringify({
     loading: false,
     isActive: s.isActive,
     tier: s.tier,
@@ -53,7 +53,9 @@ export function setSession(s: PosSession) {
     ownerEmail: s.ownerEmail,
     endDate: s.endDate,
     externalId: s.externalId,
-  }))
+  })
+  localStorage.setItem("pos_subscription", subCache)
+  localStorage.setItem("pos_subscription_v2", subCache)
 }
 
 export function clearSession() {
@@ -72,6 +74,7 @@ export function clearSession() {
   localStorage.removeItem("pos_cart")
   localStorage.removeItem("pos_current_user")
   localStorage.removeItem("pos_subscription")
+  localStorage.removeItem("pos_subscription_v2")
 }
 
 /** Build a session from a subscription API response */

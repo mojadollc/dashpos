@@ -26,16 +26,21 @@ export async function GET(req: NextRequest) {
 
     if (!sub) return NextResponse.json({ data: null })
 
+    // Compute active server-side: status=active AND (no endDate OR endDate in future)
+    const endDate = sub.endDate ?? null
+    const expired = endDate ? endDate < new Date() : false
+    const isActive = sub.status === "active" && !expired
+
     return NextResponse.json({
       data: {
-        status: sub.status,
+        status: isActive ? "active" : sub.status,
         tier: sub.tier,
         features: sub.features,
         storeName: sub.storeName,
         businessType: sub.businessType,
         ownerName: sub.ownerName,
         ownerEmail: sub.ownerEmail,
-        endDate: sub.endDate?.toISOString() ?? null,
+        endDate: endDate?.toISOString() ?? null,
         externalId: sub.externalId,
       },
     })
