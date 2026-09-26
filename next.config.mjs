@@ -7,7 +7,7 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  serverExternalPackages: ['pg', 'pg-cloudflare', '@prisma/client', 'prisma'],
+  serverExternalPackages: ['pg', 'pg-cloudflare', '@prisma/client', 'prisma', 'sharp'],
   experimental: {
     optimizePackageImports: [
       'lucide-react',
