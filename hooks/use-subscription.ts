@@ -31,7 +31,7 @@ const DEFAULT_FEATURES: SubscriptionFeatures = {
   delivery: false,
 }
 
-const LS_KEY = "pos_subscription"
+const LS_KEY = "pos_subscription_v2"
 
 function readCache(): SubscriptionState | null {
   try {
