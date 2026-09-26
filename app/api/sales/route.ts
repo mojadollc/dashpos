@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db/client"
 import { startOfDayPH, endOfDayPH, toPHDateString } from "@/lib/ph-time"
+import { invalidateProductCache } from "@/lib/db/product-cache"
 
 export async function GET(req: NextRequest) {
   try {
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest) {
     }
     const limit = (from && to) ? 5000 : 500
     const items = await prisma.sale.findMany({ where, include: { items: true }, orderBy: { createdAt: "desc" }, take: limit })
-    return NextResponse.json({ data: items }, { headers: { "Cache-Control": "private, max-age=30, stale-while-revalidate=60" } })
+    return NextResponse.json({ data: items }, { headers: { "Cache-Control": "private, no-store" } })
   } catch (err: any) {
     console.error("[sales GET]", err.message)
     return NextResponse.json({ error: err.message, data: [] }, { status: 500 })
@@ -136,6 +137,60 @@ export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json()
     const { id, ...data } = body
+
+    // Voiding a sale — restore stock and update daily summary
+    if (data.status === "voided") {
+      const sale = await prisma.sale.findUnique({ where: { id }, include: { items: true } })
+      if (!sale || sale.status === "voided") {
+        return NextResponse.json({ error: "Sale not found or already voided" }, { status: 400 })
+      }
+
+      await prisma.$transaction(async (tx) => {
+        // Mark sale as voided
+        await tx.sale.update({ where: { id }, data: { status: "voided", voidedAt: new Date() } })
+
+        // Restore stock for each item
+        for (const item of sale.items) {
+          await tx.product.update({
+            where: { id: item.productId },
+            data: { stock: { increment: item.quantity } },
+          }).catch(() => {}) // product may have been deleted
+
+          await tx.inventoryTransaction.create({
+            data: {
+              storeId: sale.storeId,
+              productId: item.productId,
+              productName: item.productName,
+              type: "void",
+              quantity: item.quantity,
+              previousStock: 0,
+              newStock: 0,
+              notes: `Void of sale ${id}`,
+            },
+          }).catch(() => {})
+        }
+
+        // Subtract from daily summary
+        const todayPH = toPHDateString(sale.createdAt)
+        const itemsSoldCount = sale.items.reduce((s, i) => s + i.quantity, 0)
+        await tx.$executeRaw`
+          UPDATE daily_sales_summary SET
+            "grossSales" = GREATEST(0, "grossSales" - ${sale.total}),
+            "netProfit"  = "netProfit" - ${sale.profit},
+            "txCount"    = GREATEST(0, "txCount" - 1),
+            "itemsSold"  = GREATEST(0, "itemsSold" - ${itemsSoldCount}),
+            "updatedAt"  = now()
+          WHERE "storeId" = ${sale.storeId} AND date = ${todayPH}
+        `
+      })
+
+      // Invalidate product cache so POS gets fresh stock
+      invalidateProductCache(sale.storeId)
+
+      const updated = await prisma.sale.findUnique({ where: { id }, include: { items: true } })
+      return NextResponse.json({ data: updated })
+    }
+
     const sale = await prisma.sale.update({ where: { id }, data })
     return NextResponse.json({ data: sale })
   } catch (err: any) {

@@ -51,6 +51,7 @@ import { FloatingActionButton } from "@/components/ui/floating-action-button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useBusinessConfig } from "@/hooks/use-business-config"
 import { useSubscription } from "@/hooks/use-subscription"
+import { forceProductSync } from "@/lib/pos/product-store"
 
 // ── Shimmer skeletons ────────────────────────────────────────────────────────
 function S({ className }: { className?: string }) {
@@ -309,8 +310,8 @@ export default function InventoryPage() {
       const res = await fetch(`/api/products?id=${id}`, { method: "DELETE" })
       if (!res.ok) throw new Error("Failed")
       toast({ title: "Product deleted" })
-      // Refresh current page to keep count accurate
       fetchProducts(currentPage, searchTerm, activeTab === "products" ? "all" : activeTab)
+      forceProductSync(getStoreId() || "").catch(() => {})
     } catch (error) {
       loadProducts()
       toast({ title: "Error", description: "Failed to delete product", variant: "destructive" })
@@ -461,6 +462,7 @@ export default function InventoryPage() {
       setRestockProduct(null)
       setRestockQty("")
       loadProducts()
+      forceProductSync(getStoreId() || "").catch(() => {})
     } catch {
       toast({ title: "Error", description: "Failed to update stock", variant: "destructive" })
     }
@@ -731,6 +733,7 @@ export default function InventoryPage() {
       setBulkOpen(false)
       setParsedRows([])
       loadProducts()
+      forceProductSync(getStoreId() || "").catch(() => {})
     } catch (err: any) {
       toast({ title: "Upload failed", description: err.message, variant: "destructive" })
     } finally {
@@ -1036,7 +1039,7 @@ export default function InventoryPage() {
         open={isAddDialogOpen}
         onOpenChange={setIsAddDialogOpen}
         categories={categories}
-        onSuccess={() => { setIsAddDialogOpen(false); loadProducts(); loadCategories() }}
+        onSuccess={() => { setIsAddDialogOpen(false); loadProducts(); loadCategories(); forceProductSync(getStoreId() || "").catch(() => {}) }}
       />
 
       {editProduct && (
@@ -1045,7 +1048,7 @@ export default function InventoryPage() {
           categories={categories}
           open={!!editProduct}
           onOpenChange={(open) => !open && setEditProduct(null)}
-          onSuccess={() => { setEditProduct(null); loadProducts() }}
+          onSuccess={() => { setEditProduct(null); loadProducts(); forceProductSync(getStoreId() || "").catch(() => {}) }}
         />
       )}
 

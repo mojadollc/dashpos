@@ -277,3 +277,13 @@ export function invalidateProductStore() {
   loadPromise = null
   sessionFullSyncDone.clear()
 }
+
+// ── Force immediate re-sync (call after add/edit/delete in inventory) ─────────
+
+export async function forceProductSync(storeId: string): Promise<void> {
+  sessionFullSyncDone.delete(storeId)
+  // Reset sync timestamp so next sync fetches everything updated since last sync
+  // but keep it recent so we don’t re-download the entire catalog
+  syncInFlight = false
+  await syncProducts(storeId)
+}

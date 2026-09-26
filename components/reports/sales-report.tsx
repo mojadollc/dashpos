@@ -17,6 +17,7 @@ interface SalesReportProps {
   sales: Sale[]
   isLoading: boolean
   onRefresh?: () => void
+  onVoid?: (saleId: string) => void
 }
 
 type SortKey = "qty" | "revenue" | "profit"
@@ -153,7 +154,7 @@ export function ProductBreakdown({ sales, isLoading }: { sales: Sale[]; isLoadin
 }
 
 // ── SalesReport — transactions only ───────────────────────────────────────────
-export function SalesReport({ sales, isLoading, onRefresh }: SalesReportProps) {
+export function SalesReport({ sales, isLoading, onRefresh, onVoid }: SalesReportProps) {
   const { toast } = useToast()
   const { isOwner } = useAuth()
   const [voidTarget, setVoidTarget] = useState<Sale | null>(null)
@@ -179,6 +180,7 @@ export function SalesReport({ sales, isLoading, onRefresh }: SalesReportProps) {
       })
       if (!res.ok) throw new Error((await res.json()).error || "Failed to void")
       toast({ title: "Sale voided", description: `₱${voidTarget.total.toFixed(2)} reversed — stock restored.` })
+      onVoid?.(voidTarget.id)
       onRefresh?.()
     } catch (err: any) {
       toast({ title: "Failed to void sale", description: err.message, variant: "destructive" })

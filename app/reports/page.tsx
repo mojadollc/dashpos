@@ -310,6 +310,11 @@ export default function ReportsPage() {
     setDateRange(d => ({ ...d }))
   }
 
+  // Instantly mark a sale as voided in local state — no wait for API reload
+  const handleVoidLocal = (saleId: string) => {
+    setSales(prev => prev.map(s => s.id === saleId ? { ...s, status: "voided" } : s))
+  }
+
   const stats = useMemo(() => {
     const activeSales = sales.filter(s => (s.status as string) !== "voided")
     const salesGross = activeSales.reduce((sum, s) => sum + s.total, 0)
@@ -626,7 +631,7 @@ export default function ReportsPage() {
               </TabsList>
             </div>
             <TabsContent value="sales" className="mt-0">
-              <SalesReport sales={sales} isLoading={isLoading} onRefresh={loadData} />
+              <SalesReport sales={sales} isLoading={isLoading} onRefresh={loadData} onVoid={handleVoidLocal} />
             </TabsContent>
             <TabsContent value="products" className="mt-0">
               <ProductBreakdown sales={sales} isLoading={isLoading} />
@@ -774,7 +779,7 @@ export default function ReportsPage() {
             </TabsTrigger>
           </TabsList>
           <TabsContent value="sales">
-            <SalesReport sales={sales} isLoading={isLoading} onRefresh={loadData} />
+            <SalesReport sales={sales} isLoading={isLoading} onRefresh={loadData} onVoid={handleVoidLocal} />
           </TabsContent>
           <TabsContent value="products">
             <ProductBreakdown sales={sales} isLoading={isLoading} />
