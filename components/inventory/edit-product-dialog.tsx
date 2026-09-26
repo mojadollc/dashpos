@@ -23,7 +23,7 @@ interface EditProductDialogProps {
   categories: Category[]
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSuccess: () => void
+  onSuccess: (product: any) => void
 }
 
 function looksLikeFilePath(val: string) {
@@ -229,13 +229,14 @@ export function EditProductDialog({ product, categories, open, onOpenChange, onS
         body: JSON.stringify({ id: product.id, ...updates }),
       })
       if (!res.ok) throw new Error((await res.json()).error || "Failed to update product")
+      const { data: savedProduct } = await res.json()
 
       toast({
         title: "Product updated",
         description: "Product has been successfully updated",
       })
 
-      onSuccess()
+      onSuccess(savedProduct ?? { ...product, ...updates })
       onOpenChange(false)
     } catch (error) {
       console.error("[v0] Error updating product:", error)

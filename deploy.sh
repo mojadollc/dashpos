@@ -23,6 +23,6 @@ echo "🚀  Pushing to GitHub..."
 git push
 
 echo "🌐  Deploying to server..."
-ssh root@pntos.payroo.xyz "cd /var/www/pntos.payroo.xyz && git pull && npm run build && pm2 restart payroo"
+ssh root@169.58.148.248 "cd /var/www/dashpos.payroo.xyz && git pull && npm run build && pm2 restart dashpos"
 
 echo "✅  Deploy complete!"

@@ -42,12 +42,13 @@ export function BarcodeScanner({ onScan, onClose }: BarcodeScannerProps) {
   const lastCodeRef = useRef("")
   const lastTimeRef = useRef(0)
   const mountedRef = useRef(true)
+  const lastScanFrameRef = useRef(0)
 
   useHardwareScanner({ onScan })
 
   const handleDetected = useCallback((code: string) => {
     const now = Date.now()
-    if (!code || (code === lastCodeRef.current && now - lastTimeRef.current < 1500)) return
+    if (!code || (code === lastCodeRef.current && now - lastTimeRef.current < 800)) return
     lastCodeRef.current = code
     lastTimeRef.current = now
     beep()
@@ -80,15 +81,15 @@ export function BarcodeScanner({ onScan, onClose }: BarcodeScannerProps) {
           stream = await navigator.mediaDevices.getUserMedia({
             video: {
               facingMode: { ideal: "environment" },
-              width: { ideal: 1920 },
-              height: { ideal: 1080 },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
               // @ts-ignore
-              advanced: [{ focusMode: "continuous" }],
+              advanced: [{ focusMode: "continuous" }, { zoom: 1.5 }],
             },
           })
         } catch {
           stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: "environment" } },
+            video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
           })
         }
 
@@ -107,16 +108,20 @@ export function BarcodeScanner({ onScan, onClose }: BarcodeScannerProps) {
         if (!mountedRef.current) return
         setStatus("active")
 
-        // Strategy 1: Native BarcodeDetector
+        // Throttled scan loop — ~15fps is plenty for barcodes, saves CPU/battery
+        const SCAN_INTERVAL = 66 // ms
+
+        // Strategy 1: Native BarcodeDetector (Chrome Android, Safari 17+)
         if ("BarcodeDetector" in window) {
           // @ts-ignore
           const detector = new window.BarcodeDetector({
             formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39",
               "code_93", "codabar", "itf", "qr_code", "data_matrix", "pdf417", "aztec"],
           })
-          const scanNative = async () => {
+          const scanNative = async (ts: number) => {
             if (!mountedRef.current) return
-            if (video.readyState === video.HAVE_ENOUGH_DATA) {
+            if (ts - lastScanFrameRef.current >= SCAN_INTERVAL && video.readyState === video.HAVE_ENOUGH_DATA) {
+              lastScanFrameRef.current = ts
               try {
                 const results = await detector.detect(video)
                 if (results.length > 0) handleDetected(results[0].rawValue)
@@ -142,9 +147,11 @@ export function BarcodeScanner({ onScan, onClose }: BarcodeScannerProps) {
 
         const canvas = canvasRef.current!
         const ctx2d = canvas.getContext("2d", { willReadFrequently: true })!
-        const scanZxing = () => {
+        ctx2d.imageSmoothingEnabled = false // sharper barcode edges
+        const scanZxing = (ts: number) => {
           if (!mountedRef.current) return
-          if (video.readyState === video.HAVE_ENOUGH_DATA) {
+          if (ts - lastScanFrameRef.current >= SCAN_INTERVAL && video.readyState === video.HAVE_ENOUGH_DATA) {
+            lastScanFrameRef.current = ts
             canvas.width = video.videoWidth
             canvas.height = video.videoHeight
             ctx2d.drawImage(video, 0, 0)

@@ -306,11 +306,11 @@ export default function InventoryPage() {
   const handleDeleteProduct = async (id: string) => {
     if (!confirm("Are you sure you want to delete this product?")) return
     setProducts(p => p.filter(x => x.id !== id))
+    setStats(s => ({ ...s, productCount: s.productCount - 1 }))
     try {
       const res = await fetch(`/api/products?id=${id}`, { method: "DELETE" })
       if (!res.ok) throw new Error("Failed")
       toast({ title: "Product deleted" })
-      fetchProducts(currentPage, searchTerm, activeTab === "products" ? "all" : activeTab)
       forceProductSync(getStoreId() || "").catch(() => {})
     } catch (error) {
       loadProducts()
@@ -459,9 +459,9 @@ export default function InventoryPage() {
         body: JSON.stringify({ id: restockProduct.id, stock: newStock }),
       })
       toast({ title: "Stock updated", description: `${restockProduct.name}: ${restockProduct.stock} → ${newStock}` })
+      setProducts(p => p.map(x => x.id === restockProduct.id ? { ...x, stock: newStock } : x))
       setRestockProduct(null)
       setRestockQty("")
-      loadProducts()
       forceProductSync(getStoreId() || "").catch(() => {})
     } catch {
       toast({ title: "Error", description: "Failed to update stock", variant: "destructive" })
@@ -732,7 +732,7 @@ export default function InventoryPage() {
       toast({ title: `✅ Uploaded ${valid.length} product${valid.length > 1 ? "s" : ""}` })
       setBulkOpen(false)
       setParsedRows([])
-      loadProducts()
+      fetchProducts(currentPage, searchTerm, activeTab === "products" ? "all" : activeTab)
       forceProductSync(getStoreId() || "").catch(() => {})
     } catch (err: any) {
       toast({ title: "Upload failed", description: err.message, variant: "destructive" })
@@ -1039,7 +1039,12 @@ export default function InventoryPage() {
         open={isAddDialogOpen}
         onOpenChange={setIsAddDialogOpen}
         categories={categories}
-        onSuccess={() => { setIsAddDialogOpen(false); loadProducts(); loadCategories(); forceProductSync(getStoreId() || "").catch(() => {}) }}
+        onSuccess={(p) => {
+          setIsAddDialogOpen(false)
+          if (p) setProducts(prev => [p, ...prev])
+          loadCategories()
+          forceProductSync(getStoreId() || "").catch(() => {})
+        }}
       />
 
       {editProduct && (
@@ -1048,7 +1053,11 @@ export default function InventoryPage() {
           categories={categories}
           open={!!editProduct}
           onOpenChange={(open) => !open && setEditProduct(null)}
-          onSuccess={() => { setEditProduct(null); loadProducts(); forceProductSync(getStoreId() || "").catch(() => {}) }}
+          onSuccess={(p) => {
+            setEditProduct(null)
+            if (p) setProducts(prev => prev.map(x => x.id === p.id ? p : x))
+            forceProductSync(getStoreId() || "").catch(() => {})
+          }}
         />
       )}
 

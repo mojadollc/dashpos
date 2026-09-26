@@ -21,7 +21,7 @@ interface AddProductDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   categories: Category[]
-  onSuccess: () => void
+  onSuccess: (product: any) => void
 }
 
 function looksLikeFilePath(val: string) {
@@ -268,6 +268,7 @@ export function AddProductDialog({ open, onOpenChange, categories, onSuccess }: 
         body: JSON.stringify(productData),
       })
       if (!res.ok) throw new Error((await res.json()).error || "Failed to add product")
+      const { data: savedProduct } = await res.json()
 
       toast({ title: "Success", description: `${cfg.itemLabel} added successfully` })
       setFormData({
@@ -279,7 +280,7 @@ export function AddProductDialog({ open, onOpenChange, categories, onSuccess }: 
       setVariants([])
       setImageFile(null)
       setImagePreview(null)
-      onSuccess()
+      onSuccess(savedProduct ?? productData)
       onOpenChange(false)
     } catch (error) {
       const msg = error instanceof Error ? error.message : `Failed to add ${cfg.itemLabel.toLowerCase()}`
