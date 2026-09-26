@@ -3,7 +3,7 @@ import { readFile } from "fs/promises"
 import { existsSync } from "fs"
 import path from "path"
 
-const UPLOAD_DIR = "/var/www/pntos.payroo.xyz/inventory/products/images"
+const UPLOAD_DIR = "/var/www/dashpos.payroo.xyz/inventory/products/images"
 
 const PLACEHOLDER = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
