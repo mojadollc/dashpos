@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
-import { writeFile, mkdir } from "fs/promises"
-import { existsSync } from "fs"
-import path from "path"
 import { randomUUID } from "crypto"
-
-const UPLOAD_DIR = "/var/www/dashpos.payroo.xyz/inventory/products/images"
+import { uploadToR2 } from "@/lib/storage/r2"
 
 export async function POST(req: NextRequest) {
   try {
@@ -22,26 +18,12 @@ export async function POST(req: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer())
     if (!buffer.length) return NextResponse.json({ error: "Empty buffer" }, { status: 400 })
 
-    // Clean productId for filename — add timestamp so re-uploads bust the cache
     const safeId = productId.replace(/[^a-zA-Z0-9_-]/g, "_")
-    const filename = `${safeId}_${Date.now()}.jpg`
-    const filePath = path.join(UPLOAD_DIR, filename)
+    const key = `${safeId}_${Date.now()}.jpg`
 
-    // Ensure directory exists
-    await mkdir(UPLOAD_DIR, { recursive: true })
+    const url = await uploadToR2(key, buffer, file.type || "image/jpeg")
 
-    // Write file
-    await writeFile(filePath, buffer)
-
-    // Verify file was written
-    if (!existsSync(filePath)) {
-      return NextResponse.json({ error: "File write failed" }, { status: 500 })
-    }
-
-    // Public URL path (served by /api/image/...)
-    const url = `/api/image/${filename}`
-
-    console.log(`[upload] saved ${buffer.length} bytes → ${filePath}`)
+    console.log(`[upload] ${buffer.length} bytes → R2 key=${key}`)
 
     return NextResponse.json({ url, productId: safeId })
   } catch (err: any) {
