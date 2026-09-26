@@ -22,6 +22,7 @@ import { DefaultProductImage } from "@/components/ui/default-product-image"
 import type { Product, Category } from "@/lib/firebase/types"
 import { useToast } from "@/hooks/use-toast"
 import { getStoreId } from "@/lib/store-id"
+import { normaliseImageUrl } from "@/lib/image-url"
 
 interface ProductListProps {
   products: Product[]
@@ -32,10 +33,11 @@ interface ProductListProps {
 
 function ProductImage({ url, name }: { url?: string | null; name: string }) {
   const [errored, setErrored] = useState(false)
-  if (!url || errored) return <DefaultProductImage />
+  const src = normaliseImageUrl(url)
+  if (!src || errored) return <DefaultProductImage />
   return (
     <img
-      src={url}
+      src={src}
       alt={name}
       className="h-full w-full object-cover"
       onError={() => setErrored(true)}

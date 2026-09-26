@@ -18,6 +18,7 @@
 import { useRef, useState, useEffect, useCallback, memo } from "react"
 import { DefaultProductImage } from "@/components/ui/default-product-image"
 import { MobileCard } from "@/components/mobile-app-shell"
+import { normaliseImageUrl } from "@/lib/image-url"
 import type { PosProduct } from "@/lib/pos/product-store"
 
 const COLS = 2
@@ -33,15 +34,17 @@ const ProductCard = memo(function ProductCard({
   product, idx, onAdd,
 }: { product: PosProduct; idx: number; onAdd: (p: PosProduct) => void }) {
   const outOfStock = product.stock <= 0
+  const [imgError, setImgError] = useState(false)
+  const imgSrc = normaliseImageUrl(product.imageUrl)
   return (
     <MobileCard
       onClick={() => !outOfStock && onAdd(product)}
       className={outOfStock ? "opacity-50" : ""}
     >
-      <div className="relative aspect-square bg-muted/40">
-        {product.imageUrl ? (
+      <div className="relative aspect-square bg-gray-100">
+        {imgSrc && !imgError ? (
           <img
-            src={product.imageUrl}
+            src={imgSrc}
             alt={product.name}
             className="w-full h-full object-cover"
             loading={idx < 8 ? "eager" : "lazy"}
@@ -49,6 +52,7 @@ const ProductCard = memo(function ProductCard({
             fetchPriority={idx < 4 ? "high" : "auto"}
             width={200}
             height={200}
+            onError={() => setImgError(true)}
           />
         ) : (
           <DefaultProductImage />
