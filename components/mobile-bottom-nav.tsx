@@ -27,6 +27,24 @@ interface NavGroup {
   items: NavItem[]
 }
 
+// Per-item accent colors [text color, bg color] as CSS values
+const ITEM_COLORS: Record<string, [string, string]> = {
+  "/pos":                ["#059669", "#d1fae5"],  // emerald
+  "/ewallet":            ["#7c3aed", "#ede9fe"],  // violet
+  "/inventory":          ["#2563eb", "#dbeafe"],  // blue
+  "/reports":            ["#d97706", "#fef3c7"],  // amber
+  "/utang":              ["#e11d48", "#ffe4e6"],  // rose
+  "/bills":              ["#ea580c", "#ffedd5"],  // orange
+  "/elista":             ["#0d9488", "#ccfbf1"],  // teal
+  "/checklist":          ["#65a30d", "#ecfccb"],  // lime
+  "/restock":            ["#0891b2", "#cffafe"],  // cyan
+  "/delivery-manage":    ["#0284c7", "#e0f2fe"],  // sky
+  "/loyalty":            ["#db2777", "#fce7f3"],  // pink
+  "/market-intelligence":["#4338ca", "#e0e7ff"],  // indigo
+  "/users":              ["#9333ea", "#f3e8ff"],  // purple
+  "/settings":           ["#475569", "#f1f5f9"],  // slate
+}
+
 // Primary tabs (always in bottom bar)
 const PRIMARY_TABS: NavItem[] = [
   { href: "/pos", label: "POS", icon: Store, feature: "pos" },
@@ -125,11 +143,12 @@ export function MobileBottomNav() {
     <>
       {/* Floating pill bottom nav */}
       <nav className="fixed bottom-0 left-0 right-0 z-50 md:hidden safe-area-bottom">
-        <div className="mx-3 mb-3 rounded-[22px] bg-white shadow-[0_4px_20px_rgba(0,0,0,0.10)] border border-gray-100 overflow-hidden">
+        <div className="mx-3 mb-3 rounded-[22px] bg-white/95 backdrop-blur-md shadow-[0_4px_24px_rgba(0,0,0,0.13)] border border-gray-100 overflow-hidden">
           <div className="flex items-stretch justify-around">
             {visiblePrimary.map(item => {
               const Icon = item.icon
               const active = pathname === item.href
+              const [colorText, colorBg] = ITEM_COLORS[item.href] ?? ["#d97706", "#fef3c7"]
               return (
                 <Link
                   key={item.href}
@@ -137,36 +156,43 @@ export function MobileBottomNav() {
                   prefetch={true}
                   onMouseEnter={() => prefetchRoute(item.href)}
                   onTouchStart={() => { prefetchRoute(item.href); if (item.href === "/reports") preloadReports() }}
-                  style={{ touchAction: "manipulation", WebkitTapHighlightColor: "transparent" }}
-                  className={`flex flex-col items-center justify-center flex-1 py-2.5 gap-1 min-h-[54px] ${
-                    active ? "text-primary" : "text-muted-foreground/70"
+                  style={{ touchAction: "manipulation", WebkitTapHighlightColor: "transparent", color: active ? colorText : undefined }}
+                  className={`flex flex-col items-center justify-center flex-1 py-2.5 gap-1 min-h-[54px] transition-colors ${
+                    active ? "" : "text-muted-foreground/70"
                   }`}
                 >
-                  <div className={`p-1.5 rounded-xl ${
-                    active ? "bg-primary/15" : ""
-                  }`}>
+                  <div
+                    className="p-1.5 rounded-xl transition-colors"
+                    style={active ? { backgroundColor: colorBg } : undefined}
+                  >
                     <Icon className={`h-[18px] w-[18px] ${ active ? "stroke-[2.5]" : "stroke-[1.8]" }`} />
                   </div>
-                  <span className={`text-[9px] font-semibold leading-none ${ active ? "text-primary" : "" }`}>{item.label}</span>
+                  <span className="text-[9px] font-semibold leading-none">{item.label}</span>
                 </Link>
               )
             })}
-            {hasMoreItems && (
-              <button
-                onClick={() => setMoreOpen(true)}
-                style={{ touchAction: "manipulation", WebkitTapHighlightColor: "transparent" }}
-                className={`flex flex-col items-center justify-center flex-1 py-2.5 gap-1 min-h-[54px] ${
-                  visibleGroups.some(g => g.items.some(i => pathname === i.href)) ? "text-primary" : "text-muted-foreground/70"
-                }`}
-              >
-                <div className={`p-1.5 rounded-xl ${
-                  visibleGroups.some(g => g.items.some(i => pathname === i.href)) ? "bg-primary/15" : ""
-                }`}>
-                  <MoreHorizontal className="h-[18px] w-[18px] stroke-[1.8]" />
-                </div>
-                <span className="text-[9px] font-semibold leading-none">More</span>
-              </button>
-            )}
+            {hasMoreItems && (() => {
+              const activeMoreItem = visibleGroups.flatMap(g => g.items).find(i => pathname === i.href)
+              const moreActive = !!activeMoreItem
+              const [moreColorText, moreColorBg] = activeMoreItem ? (ITEM_COLORS[activeMoreItem.href] ?? ["#d97706", "#fef3c7"]) : ["#d97706", "#fef3c7"]
+              return (
+                <button
+                  onClick={() => setMoreOpen(true)}
+                  style={{ touchAction: "manipulation", WebkitTapHighlightColor: "transparent", color: moreActive ? moreColorText : undefined }}
+                  className={`flex flex-col items-center justify-center flex-1 py-2.5 gap-1 min-h-[54px] transition-colors ${
+                    moreActive ? "" : "text-muted-foreground/70"
+                  }`}
+                >
+                  <div
+                    className="p-1.5 rounded-xl transition-colors"
+                    style={moreActive ? { backgroundColor: moreColorBg } : undefined}
+                  >
+                    <MoreHorizontal className="h-[18px] w-[18px] stroke-[1.8]" />
+                  </div>
+                  <span className="text-[9px] font-semibold leading-none">More</span>
+                </button>
+              )
+            })()}
           </div>
         </div>
       </nav>
@@ -197,18 +223,20 @@ export function MobileBottomNav() {
                     {group.items.map(item => {
                       const Icon = item.icon
                       const active = pathname === item.href
+                      const [colorText, colorBg] = ITEM_COLORS[item.href] ?? ["#d97706", "#fef3c7"]
                       return (
                         <Link
                           key={item.href}
                           href={item.href}
                           prefetch={true}
                           onClick={() => setMoreOpen(false)}
-                          style={{ touchAction: "manipulation", WebkitTapHighlightColor: "transparent" }}
-                          className={`flex flex-col items-center justify-center py-3.5 rounded-2xl gap-1.5 ${
-                            active
-                              ? "bg-primary/15 text-primary"
-                              : "bg-muted/40 text-muted-foreground"
-                          }`}
+                          style={{
+                            touchAction: "manipulation",
+                            WebkitTapHighlightColor: "transparent",
+                            color: colorText,
+                            backgroundColor: active ? colorBg : colorBg + "80",
+                          }}
+                          className="flex flex-col items-center justify-center py-3.5 rounded-2xl gap-1.5 transition-colors"
                         >
                           <Icon className={`h-5 w-5 ${ active ? "stroke-[2.5]" : "stroke-[1.8]" }`} />
                           <span className="text-[10px] font-semibold text-center leading-tight">{item.label}</span>
