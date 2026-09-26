@@ -5,11 +5,6 @@ import path from "path"
 
 const UPLOAD_DIR = "/var/www/dashpos.payroo.xyz/inventory/products/images"
 
-const PLACEHOLDER = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
-  "base64"
-)
-
 export async function GET(
   _req: NextRequest,
   { params }: { params: Promise<{ path: string[] }> }
@@ -23,10 +18,7 @@ export async function GET(
     }
 
     if (!existsSync(filePath)) {
-      console.log(`[image] file not found: ${filePath}`)
-      return new NextResponse(PLACEHOLDER, {
-        headers: { "Content-Type": "image/png", "Cache-Control": "no-store" },
-      })
+      return new NextResponse(null, { status: 404 })
     }
 
     const buffer = await readFile(filePath)
@@ -45,8 +37,6 @@ export async function GET(
     })
   } catch (err: any) {
     console.error(`[image] error:`, err.message)
-    return new NextResponse(PLACEHOLDER, {
-      headers: { "Content-Type": "image/png", "Cache-Control": "no-store" },
-    })
+    return new NextResponse(null, { status: 500 })
   }
 }
