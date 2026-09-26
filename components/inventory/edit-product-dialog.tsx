@@ -16,6 +16,7 @@ import { BarcodeScanner } from "./barcode-scanner"
 import { cropImageToSquare } from "@/lib/crop-image"
 import { useBusinessConfig } from "@/hooks/use-business-config"
 import { getStoreId } from "@/lib/store-id"
+import { normaliseImageUrl } from "@/lib/image-url"
 
 interface EditProductDialogProps {
   product: Product
@@ -39,7 +40,7 @@ export function EditProductDialog({ product, categories, open, onOpenChange, onS
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [showScanner, setShowScanner] = useState(false)
   const [imageFile, setImageFile] = useState<File | null>(null)
-  const [imagePreview, setImagePreview] = useState<string | null>(product.imageUrl || null)
+  const [imagePreview, setImagePreview] = useState<string | null>(normaliseImageUrl(product.imageUrl) || null)
   const [removeImage, setRemoveImage] = useState(false)
   const [imageProcessing, setImageProcessing] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -92,7 +93,7 @@ export function EditProductDialog({ product, categories, open, onOpenChange, onS
     })
     setVariants(product.variants?.map(v => ({ name: v.name, options: v.options.join(", ") })) ?? [])
     setImageFile(null)
-    setImagePreview(product.imageUrl || null)
+    setImagePreview(normaliseImageUrl(product.imageUrl) || null)
     setRemoveImage(false)
   }, [product, open])
 
