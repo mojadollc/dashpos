@@ -74,8 +74,8 @@ function readSkuCache(storeId: string): { products: Product[]; networks: string[
 
 export default function ELoadPage() {
   const router = useRouter()
-  const storeId = typeof window !== "undefined" ? getStoreId() : ""
-  const _initial = readSkuCache(storeId)
+  const storeId = ""
+  const _initial = typeof window !== "undefined" ? readSkuCache(getStoreId()) : null
   const _initialMobile = _initial
     ? _initial.networks.filter(n => MOBILE_NETWORKS.some(m => n.toUpperCase().includes(m)))
     : []
@@ -94,14 +94,10 @@ export default function ELoadPage() {
   const [txnId, setTxnId] = useState("")
   const [error, setError] = useState("")
   const [commSettings, setCommSettings] = useState<CommissionSettings | null>(null)
-  const [walletBalance, setWalletBalance] = useState<number | null>(() => {
-    if (typeof window === "undefined") return null
-    const v = localStorage.getItem("gbits_balance")
-    return v ? parseFloat(v) : null
-  })
+  const [walletBalance, setWalletBalance] = useState<number | null>(null)
   const [pressedKey, setPressedKey] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const storeName = typeof window !== "undefined" ? localStorage.getItem("storeName") || "Payroo POS" : ""
+  const storeName = useRef("")  // populated in useEffect to avoid SSR mismatch
 
   const loadSkus = async (forceRefresh = false) => {
     const sid = getStoreId()
@@ -150,6 +146,9 @@ export default function ELoadPage() {
 
   useEffect(() => {
     const sid = getStoreId()
+    storeName.current = localStorage.getItem("storeName") || "Payroo POS"
+    const cached = localStorage.getItem("gbits_balance")
+    if (cached) setWalletBalance(parseFloat(cached))
     // If no cache, do full load; otherwise just background refresh
     loadSkus()
 
@@ -350,7 +349,7 @@ export default function ELoadPage() {
           </button>
           <div className="text-center">
             <p className="font-bold text-gray-800 text-lg">E-Load</p>
-            <p className="text-[10px] text-gray-400">{storeName}</p>
+            <p className="text-[10px] text-gray-400">{storeName.current}</p>
           </div>
           <div className="flex items-center gap-2">
             <button

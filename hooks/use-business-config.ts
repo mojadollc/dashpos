@@ -3,11 +3,12 @@ import { getBusinessConfig, type BusinessConfig, type BusinessType } from "@/lib
 import { getStoreId } from "@/lib/store-id"
 
 export function useBusinessConfig(): BusinessConfig {
-  const [config, setConfig] = useState<BusinessConfig>(() => {
-    if (typeof window === "undefined") return getBusinessConfig("retail")
+  const [config, setConfig] = useState<BusinessConfig>(getBusinessConfig("retail"))
+
+  useEffect(() => {
     const cached = localStorage.getItem("businessType")
-    return getBusinessConfig(cached ?? "retail")
-  })
+    if (cached) setConfig(getBusinessConfig(cached))
+  }, [])
 
   useEffect(() => {
     const fetchConfig = async () => {
