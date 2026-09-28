@@ -92,9 +92,8 @@ function UsersPageContent() {
   const [showPin, setShowPin] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  const externalId = typeof window !== "undefined" ? (localStorage.getItem("pos_ext_id") ?? "") : ""
-
   const load = async () => {
+    const externalId = localStorage.getItem("pos_ext_id") ?? ""
     if (!externalId) return
     setLoading(true)
     try {
@@ -190,7 +189,7 @@ function UsersPageContent() {
         }
         toast({ title: "User updated" })
       } else {
-        await fetch("/api/store-users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, externalId }) })
+        await fetch("/api/store-users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, externalId: localStorage.getItem("pos_ext_id") ?? "" }) })
         toast({ title: "User created", description: `${form.name} can now log in as ${form.role}` })
       }
       setDialogOpen(false)
