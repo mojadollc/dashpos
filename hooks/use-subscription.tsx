@@ -149,9 +149,13 @@ function useSubscriptionInternal(): SubscriptionState {
         refresh()
       }
     }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "pos_ext_id" && e.newValue) refresh()
+    }
     document.addEventListener("visibilitychange", onVisible)
+    window.addEventListener("storage", onStorage)
     const interval = setInterval(() => { lastRefresh = Date.now(); refresh() }, 5 * 60 * 1000)
-    return () => { document.removeEventListener("visibilitychange", onVisible); clearInterval(interval) }
+    return () => { document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("storage", onStorage); clearInterval(interval) }
   }, [refresh])
 
   return state

@@ -96,6 +96,12 @@ const _initialProducts = getMemCache()
 export default function POSPage() {
   const cfg = useBusinessConfig()
   const { isActive, loading: subLoading, endDate } = useSubscription()
+  const [mounted, setMounted] = useState(false)
+  const [subReady, setSubReady] = useState(false)
+  useEffect(() => { setMounted(true) }, [])
+  useEffect(() => {
+    if (!subLoading) setSubReady(true)
+  }, [subLoading])
   const CART_KEY = "pos_cart"
   const [products, setProducts] = useState<PosProduct[]>(_initialProducts)
   const [shuffledProducts, setShuffledProducts] = useState<PosProduct[]>(_initialProducts)
@@ -234,8 +240,8 @@ export default function POSPage() {
     if (changed) setCart(updated)
   }, [products])
 
-  // Block entire POS if subscription is expired — never show while still loading
-  if (!subLoading && !isActive) {
+  // Block entire POS if subscription is expired — only after client mount to avoid hydration mismatch
+  if (mounted && subReady && !subLoading && !isActive) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background px-4">
         <div className="max-w-md w-full text-center space-y-6">

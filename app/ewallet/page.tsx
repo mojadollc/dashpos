@@ -506,9 +506,9 @@ export default function EWalletPage() {
 
           {/* Kiosk wallet card — hidden, coming soon */}
           {canUseHitpay ? (
-            <button
+            <div
               onClick={() => setActiveSheet("hitpay")}
-              className="rounded-2xl overflow-hidden active:scale-[0.97] transition-all text-left"
+              className="rounded-2xl overflow-hidden active:scale-[0.97] transition-all text-left cursor-pointer"
               style={{ background: "linear-gradient(135deg, #be123c 0%, #f43f5e 50%, #fb7185 100%)", boxShadow: "0 6px 20px rgba(190,18,60,0.30)" }}
             >
               <div className="px-4 pt-4 pb-4">
@@ -516,12 +516,12 @@ export default function EWalletPage() {
                   <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
                     <Send className="h-4 w-4 text-white" />
                   </div>
-                  <button
+                  <div
                     onClick={e => { e.stopPropagation(); fetchHitpayBalance() }}
-                    className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center active:scale-90 transition-transform"
+                    className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
                   >
                     <RefreshCw className={`h-3 w-3 text-white ${hitpayBalanceLoading ? "animate-spin" : ""}`} />
-                  </button>
+                  </div>
                 </div>
                 <p className="text-white/60 text-[9px] font-semibold uppercase tracking-widest mb-0.5">Payout Wallet</p>
                 {hitpayBalanceLoading ? (
@@ -537,7 +537,7 @@ export default function EWalletPage() {
                 )}
                 <p className="text-white/40 text-[10px] mt-2">Powered by Xendit</p>
               </div>
-            </button>
+            </div>
           ) : null}
         </div>
 

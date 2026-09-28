@@ -18,7 +18,6 @@ import {
   switchBranch,
   type CachedBranch,
 } from "@/lib/store-id"
-import { listBranches } from "@/lib/firebase/branch-services"
 import { useAuth } from "@/hooks/use-auth"
 
 /**
