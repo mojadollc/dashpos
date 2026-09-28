@@ -8,6 +8,7 @@ function isTobacco(category: string) {
 }
 
 export async function GET(req: NextRequest) {
+  try {
   const storeId = req.nextUrl.searchParams.get("storeId")
   if (!storeId) return NextResponse.json({ error: "Missing storeId" }, { status: 400 })
 
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
   // 2. Get sale items for tobacco products within date range
   const saleItems = await prisma.saleItem.findMany({
     where: {
-      productId: { in: tobaccoIds },
+      productId: { in: tobaccoIds, not: null },
       sale: { storeId, status: { not: "voided" }, ...dateFilter },
     },
     include: { sale: { select: { createdAt: true, status: true } } },
@@ -95,7 +96,7 @@ export async function GET(req: NextRequest) {
   const todayEnd   = todayEndPH()
   const todayItems = await prisma.saleItem.findMany({
     where: {
-      productId: { in: tobaccoIds },
+      productId: { in: tobaccoIds, not: null },
       sale: { storeId, status: { not: "voided" }, createdAt: { gte: todayStart, lte: todayEnd } },
     },
   })
@@ -118,4 +119,8 @@ export async function GET(req: NextRequest) {
       today: todayTotals,
     },
   })
+  } catch (err: any) {
+    console.error("[tobacco GET]", err.message)
+    return NextResponse.json({ error: err.message }, { status: 500 })
+  }
 }
