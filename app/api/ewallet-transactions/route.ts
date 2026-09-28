@@ -36,8 +36,12 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const id = req.nextUrl.searchParams.get("id")
-  if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 })
-  await prisma.eWalletTransaction.delete({ where: { id } })
-  return NextResponse.json({ ok: true })
+  try {
+    const id = req.nextUrl.searchParams.get("id")
+    if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 })
+    await prisma.eWalletTransaction.deleteMany({ where: { id } })
+    return NextResponse.json({ ok: true })
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 })
+  }
 }

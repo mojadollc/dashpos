@@ -38,8 +38,11 @@ export default function HomePage() {
 
   useEffect(() => {
     fetch("/api/management/plans")
-      .then(r => r.json())
+      .then(async r => {
+        try { return await r.json() } catch { return { data: [] } }
+      })
       .then(({ data: p }) => setPlans((p ?? []).filter((pl: any) => pl.isActive)))
+      .catch(() => {})
       .finally(() => setPlansLoading(false))
   }, [])
 

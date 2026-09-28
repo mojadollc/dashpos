@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import {
   Shield, RefreshCw, LogOut, LayoutDashboard, Users, CreditCard,
-  TrendingUp, Store, Globe, Receipt, Truck, Menu, X, ChevronRight,
+  TrendingUp, Store, Globe, Receipt, Truck, Menu, X, ChevronRight, Archive,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
@@ -19,6 +19,7 @@ import { StoresTab } from "./tabs/stores"
 import { VisitorsTab } from "./tabs/visitors"
 import { ExpensesTab } from "./tabs/expenses"
 import { DeliveryTab } from "./tabs/delivery"
+import { BackupsTab } from "./tabs/backups"
 
 const ADMIN_PIN = process.env.NEXT_PUBLIC_ADMIN_PIN ?? "superadmin2024"
 const ADMIN_SESSION_KEY = "mgmt_admin_session"
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { id: "visitors",   label: "Visitors",   icon: Globe },
   { id: "expenses",   label: "Expenses",   icon: Receipt },
   { id: "delivery",   label: "Delivery",   icon: Truck },
+  { id: "backups",    label: "Backups",    icon: Archive },
 ]
 
 export default function ManagementPage() {
@@ -261,6 +263,9 @@ export default function ManagementPage() {
           )}
           {activeTab === "delivery" && (
             <DeliveryTab />
+          )}
+          {activeTab === "backups" && (
+            <BackupsTab />
           )}
         </main>
       </div>

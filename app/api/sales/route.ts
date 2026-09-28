@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db/client"
 import { startOfDayPH, endOfDayPH, toPHDateString } from "@/lib/ph-time"
 import { invalidateProductCache } from "@/lib/db/product-cache"
+import { audit } from "@/lib/audit"
 
 export async function GET(req: NextRequest) {
   try {
@@ -33,9 +34,16 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json()
     const { id, storeId, total, profit, paymentMethod, status, items } = body
+    const idempotencyKey = req.headers.get("Idempotency-Key") || id
 
     if (!storeId) return NextResponse.json({ error: "Missing storeId" }, { status: 400 })
     if (!items?.length) return NextResponse.json({ error: "Cart is empty" }, { status: 400 })
+
+    // Idempotency: if this sale was already processed, return the existing record
+    if (idempotencyKey) {
+      const existing = await prisma.sale.findUnique({ where: { id: idempotencyKey }, include: { items: true } })
+      if (existing) return NextResponse.json({ data: existing, idempotent: true })
+    }
 
     // Batch-fetch known products for stock deduction — unknown productIds are allowed (nullable FK)
     const productIds: string[] = items.map((i: any) => i.productId).filter(Boolean)
@@ -65,7 +73,7 @@ export async function POST(req: NextRequest) {
     const sale = await prisma.$transaction(async (tx) => {
       const created = await tx.sale.create({
         data: {
-          id,
+          id: idempotencyKey,
           storeId,
           total,
           profit: profit ?? 0,
@@ -174,6 +182,18 @@ export async function PATCH(req: NextRequest) {
       })
 
       invalidateProductCache(sale.storeId)
+
+      // Audit log — record who voided and what the sale was worth
+      await audit({
+        storeId:  sale.storeId,
+        userId:   data.userId ?? "unknown",
+        userName: data.userName ?? "",
+        action:   "void_sale",
+        entity:   "sale",
+        entityId: id,
+        meta:     { total: sale.total, profit: sale.profit, itemCount: sale.items.length },
+      })
+
       const updated = await prisma.sale.findUnique({ where: { id }, include: { items: true } })
       return NextResponse.json({ data: updated })
     }

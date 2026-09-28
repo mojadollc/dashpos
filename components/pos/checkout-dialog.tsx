@@ -199,11 +199,16 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
 
       // Write to Postgres FIRST, then show success
       const storeId = getStoreId()
+      // Generate a stable sale ID used as idempotency key — same ID on retries
+      const saleId = crypto.randomUUID()
       try {
         const res = await fetch("/api/sales", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...salePayload, storeId }),
+          headers: {
+            "Content-Type": "application/json",
+            "Idempotency-Key": saleId,
+          },
+          body: JSON.stringify({ ...salePayload, id: saleId, storeId }),
         })
         if (!res.ok) {
           const { error } = await res.json()

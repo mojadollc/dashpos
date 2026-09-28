@@ -2,8 +2,16 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db/client"
 
 export async function GET() {
-  const data = await prisma.subscriptionPlan.findMany({ orderBy: { price: "asc" } })
-  return NextResponse.json({ data })
+  try {
+    const data = await prisma.subscriptionPlan.findMany({ orderBy: { price: "asc" } })
+    return NextResponse.json({ data })
+  } catch (err: any) {
+    console.error("[plans GET]", err.message)
+    return new NextResponse(JSON.stringify({ data: [], error: err.message }), {
+      status: 500,
+      headers: { "Content-Type": "application/json" },
+    })
+  }
 }
 
 export async function POST(req: NextRequest) {

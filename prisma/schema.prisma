@@ -116,6 +116,25 @@ enum ShippingClass {
   digital
 }
 
+enum CashMovementType {
+  open
+  close
+  cash_in
+  cash_out
+  sale
+  refund
+}
+
+enum ExpenseCategory {
+  supplies
+  utilities
+  rent
+  salaries
+  marketing
+  maintenance
+  miscellaneous
+}
+
 // ─── Products ─────────────────────────────────────────────────────────────────
 
 model Product {
@@ -819,6 +838,88 @@ model PinReset {
   @@index([email])
   @@index([email, used])
   @@map("pin_resets")
+}
+
+// ─── Audit Logs ──────────────────────────────────────────────────────────────
+// Tracks important actions: void sale, delete product, login, etc.
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  storeId    String
+  userId     String   // StoreUser.id or externalId
+  userName   String
+  action     String   // e.g. "void_sale", "delete_product", "login"
+  entity     String   // e.g. "sale", "product", "user"
+  entityId   String?  // the affected record id
+  meta       Json?    // any extra context (old values, new values, etc.)
+  createdAt  DateTime @default(now())
+
+  @@index([storeId])
+  @@index([storeId, action])
+  @@index([storeId, createdAt])
+  @@map("audit_logs")
+}
+
+// ─── Store Expenses ───────────────────────────────────────────────────────────
+// Per-store expenses (separate from admin-level AdminExpense)
+
+model StoreExpense {
+  id         String          @id @default(uuid())
+  storeId    String
+  title      String
+  amount     Float
+  category   ExpenseCategory @default(miscellaneous)
+  notes      String          @default("")
+  receiptUrl String          @default("")
+  createdBy  String          @default("") // userId
+  date       String          // YYYY-MM-DD in PH time
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+
+  @@index([storeId])
+  @@index([storeId, date])
+  @@index([storeId, category])
+  @@map("store_expenses")
+}
+
+// ─── Cash Registers ───────────────────────────────────────────────────────────
+// One register per store (can be extended to multiple per branch later)
+
+model CashRegister {
+  id            String         @id @default(uuid())
+  storeId       String         @unique
+  currentBalance Float         @default(0)
+  openedAt      DateTime?
+  closedAt      DateTime?
+  openedBy      String         @default("")
+  closedBy      String         @default("")
+  isOpen        Boolean        @default(false)
+  updatedAt     DateTime       @updatedAt
+
+  movements CashMovement[]
+
+  @@index([storeId])
+  @@map("cash_registers")
+}
+
+model CashMovement {
+  id          String           @id @default(uuid())
+  storeId     String
+  registerId  String
+  type        CashMovementType
+  amount      Float
+  balance     Float            // running balance after this movement
+  notes       String           @default("")
+  referenceId String?          // saleId or other linked record
+  createdBy   String           @default("") // userId
+  createdAt   DateTime         @default(now())
+
+  register CashRegister @relation(fields: [registerId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+  @@index([storeId, createdAt])
+  @@index([registerId])
+  @@map("cash_movements")
 }
 
 // ─── Bill Payments ────────────────────────────────────────────────────────────
