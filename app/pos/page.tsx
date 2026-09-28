@@ -107,10 +107,15 @@ export default function POSPage() {
   const CART_KEY = "pos_cart"
   const [products, setProducts] = useState<PosProduct[]>(_initialProducts)
   const [shuffledProducts, setShuffledProducts] = useState<PosProduct[]>(_initialProducts)
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    if (typeof window === "undefined") return []
-    try { return JSON.parse(localStorage.getItem(CART_KEY) || "[]") } catch { return [] }
-  })
+  const [cart, setCart] = useState<CartItem[]>([])
+
+  // Hydrate cart from localStorage after first paint to avoid SSR/client mismatch
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(CART_KEY)
+      if (saved) setCart(JSON.parse(saved))
+    } catch {}
+  }, [])
 
   // Persist cart to localStorage on every change
   useEffect(() => {

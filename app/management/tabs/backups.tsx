@@ -16,7 +16,6 @@ interface BackupRecord {
   salesCount: number
   filename: string
   sizeKB: number
-  rawData?: string // stored only for re-download
 }
 
 function getHistory(): BackupRecord[] {
@@ -60,7 +59,12 @@ export function BackupsTab() {
       const json = JSON.stringify(data, null, 2)
       const sizeKB = Math.round(json.length / 1024)
 
-      // No auto-download — user clicks Download button manually
+      // Auto-download immediately — don't store raw data in localStorage
+      const blob = new Blob([json], { type: "application/json" })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url; a.download = filename; a.click()
+      URL.revokeObjectURL(url)
 
       const record: BackupRecord = {
         id: now.toISOString(),
@@ -69,12 +73,11 @@ export function BackupsTab() {
         salesCount: data.sales.count,
         filename,
         sizeKB,
-        rawData: json,
       }
       const updated = [record, ...getHistory()]
       saveHistory(updated)
       setHistory(updated)
-      setStatus(`✅ Backup ready — ${data.inventory.count} products, ${data.sales.count} sales (${sizeKB} KB). Click Download to save.`)
+      setStatus(`✅ Backup saved — ${data.inventory.count} products, ${data.sales.count} sales (${sizeKB} KB). Check your Downloads folder.`)
     } catch (err: any) {
       setStatus(`❌ Failed: ${err.message}`)
     } finally {
@@ -82,13 +85,8 @@ export function BackupsTab() {
     }
   }, [storeId])
 
-  const downloadRecord = (r: BackupRecord) => {
-    if (!r.rawData) { setStatus("❌ No data stored for this backup. Run a new backup."); return }
-    const blob = new Blob([r.rawData], { type: "application/json" })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement("a")
-    a.href = url; a.download = r.filename; a.click()
-    URL.revokeObjectURL(url)
+  const downloadRecord = (_r: BackupRecord) => {
+    setStatus("ℹ️ Re-download not available. Run a new backup to get a fresh copy.")
   }
 
   const deleteRecord = (id: string) => {
@@ -193,7 +191,7 @@ export function BackupsTab() {
       <div className="bg-white rounded-xl border overflow-hidden">
         <div className="px-5 py-4 border-b">
           <h2 className="text-sm font-semibold text-slate-900">Backup Archive</h2>
-          <p className="text-xs text-slate-500 mt-0.5">Last {MAX_HISTORY} backups stored in browser</p>
+          <p className="text-xs text-slate-500 mt-0.5">Last {MAX_HISTORY} backups · files auto-downloaded to your Downloads folder</p>
         </div>
 
         {history.length === 0 ? (
