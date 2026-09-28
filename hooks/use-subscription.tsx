@@ -75,8 +75,8 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
 export function useSubscription(): SubscriptionState {
   const ctx = useContext(SubscriptionContext)
-  const standalone = useSubscriptionInternal()
-  return ctx ?? standalone
+  if (!ctx) throw new Error("useSubscription must be used within SubscriptionProvider")
+  return ctx
 }
 
 function useSubscriptionInternal(): SubscriptionState {
