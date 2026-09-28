@@ -46,7 +46,7 @@ import {
   invalidateReports,
   type ReportsData,
 } from "@/lib/reports/reports-store"
-import { todayStartPH } from "@/lib/ph-time"
+import { todayStartPH, toPHDateString } from "@/lib/ph-time"
 import { getMemCache as getPosMemCache } from "@/lib/pos/product-store"
 import type { Sale, EWalletTransaction, Product } from "@/lib/firebase/types"
 
@@ -214,11 +214,11 @@ function exportInventorySnapshot(products: Product[], label: string) {
 
 // ── Page ───────────────────────────────────────────────────────────────────────
 
-// Default 7-day range — computed once at module level, stable reference
-// Uses PH timezone so the "from" date is correct regardless of browser timezone
-const DEFAULT_RANGE = {
-  from: (() => { const d = new Date(todayStartPH()); d.setDate(d.getDate() - 6); return d })()
-  , to: new Date()
+// Default 7-day range — computed fresh each time to avoid stale "to" date
+function getDefaultRange() {
+  const from = new Date(todayStartPH())
+  from.setDate(from.getDate() - 6)
+  return { from, to: new Date() }
 }
 
 export default function ReportsPage() {
@@ -231,6 +231,7 @@ export default function ReportsPage() {
   const [ewalletTransactions, setEWalletTransactions] = useState<EWalletTransaction[]>(cached?.ewallet ?? [])
   const [billPayments, setBillPayments] = useState<any[]>(cached?.bills ?? [])
   const [products, setProducts] = useState<Product[]>(() => getPosMemCache() as unknown as Product[])
+  const [todaySales, setTodaySales] = useState<Sale[]>([])
   const [tobaccoProductIds, setTobaccoProductIds] = useState<Set<string>>(() => {
     const posCache = getPosMemCache()
     return new Set(posCache.filter(p => {
@@ -242,8 +243,8 @@ export default function ReportsPage() {
   const [isLoading, setIsLoading] = useState(!cached)
   const [loadError, setLoadError] = useState<string | null>(null)
   const productsLoadedRef = useRef<string>("")
-  // Default to last 7 days
-  const [dateRange, setDateRange] = useState<{ from: Date; to: Date }>(DEFAULT_RANGE)
+  // Default to last 7 days — computed fresh on mount so "to" is always now
+  const [dateRange, setDateRange] = useState<{ from: Date; to: Date }>(getDefaultRange)
 
   useEffect(() => {
     const storeId = getStoreId()
@@ -302,17 +303,27 @@ export default function ReportsPage() {
       })
       .catch(() => {})
 
+    // Always fetch today's sales separately so the Today card is accurate
+    // regardless of the selected date range
+    const todayStr = toPHDateString(new Date())
+    const todayParams = new URLSearchParams({ storeId, from: todayStr, to: todayStr })
+    fetch(`/api/sales?${todayParams}`)
+      .then(r => r.json())
+      .then(({ data }) => { if (Array.isArray(data)) setTodaySales(data) })
+      .catch(() => {})
+
     return unsub
   }, [dateRange])
 
   const loadData = () => {
     invalidateReports()
-    setDateRange(d => ({ ...d }))
+    setDateRange(d => ({ ...d, to: new Date() }))
   }
 
   // Instantly mark a sale as voided in local state — no wait for API reload
   const handleVoidLocal = (saleId: string) => {
     setSales(prev => prev.map(s => s.id === saleId ? { ...s, status: "voided" } : s))
+    setTodaySales(prev => prev.map(s => s.id === saleId ? { ...s, status: "voided" } : s))
   }
 
   const stats = useMemo(() => {
@@ -338,11 +349,7 @@ export default function ReportsPage() {
   const today = useMemo(() => {
     // Use PH midnight so "today" is correct regardless of browser timezone
     const todayStart = todayStartPH()
-    const activeTodaySales = sales.filter(s => {
-      if ((s.status as string) === "voided") return false
-      const d = new Date(s.createdAt as any)
-      return d >= todayStart
-    })
+    const activeTodaySales = todaySales.filter(s => (s.status as string) !== "voided")
     const todayEwallet = ewalletTransactions.filter(t => new Date(t.createdAt as any) >= todayStart)
     const gross = activeTodaySales.reduce((sum, s) => sum + s.total, 0)
     const profit = activeTodaySales.reduce((sum, s) => sum + s.profit, 0)
@@ -362,7 +369,7 @@ export default function ReportsPage() {
       }, {} as Record<string, { name: string; qty: number; revenue: number }>)
     ).sort((a, b) => b.qty - a.qty).slice(0, 5)
     return { gross, profit, txCount, itemsSold, eGross, eProfit, tobaccoGross, tobaccoProfit, topItems }
-  }, [sales, ewalletTransactions, tobaccoProductIds, tobaccoIdsFromApi])
+  }, [todaySales, ewalletTransactions, tobaccoProductIds, tobaccoIdsFromApi])
   const todayFormatted = new Date().toLocaleDateString("en-PH", { weekday: "long", year: "numeric", month: "long", day: "numeric" })
 
   const rangeLabel = `${dateRange.from.toLocaleDateString("en-CA")}_to_${dateRange.to.toLocaleDateString("en-CA")}`
