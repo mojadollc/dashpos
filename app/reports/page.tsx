@@ -91,18 +91,19 @@ function exportSalesSummary(sales: Sale[], label: string) {
     "# Items", "Total Items Qty", "Gross Sales (₱)", "Cost of Goods (₱)", "Net Profit (₱)",
   ]
   const rows = sales.map(s => {
-    const cog = s.items.reduce((sum, i) => sum + i.cost * i.quantity, 0)
-    const profit = s.items.reduce((sum, i) => sum + (i.price - i.cost) * i.quantity, 0)
-    const totalQty = s.items.reduce((sum, i) => sum + i.quantity, 0)
+    const items = s.items ?? []
+    const cog = items.reduce((sum, i) => sum + i.cost * i.quantity, 0)
+    const profit = items.reduce((sum, i) => sum + (i.price - i.cost) * i.quantity, 0)
+    const totalQty = items.reduce((sum, i) => sum + i.quantity, 0)
     return [
       s.id ?? "", fmtDate(s.createdAt), s.paymentMethod.toUpperCase(), s.status,
-      s.items.length, totalQty, s.total.toFixed(2), cog.toFixed(2), profit.toFixed(2),
+      items.length, totalQty, s.total.toFixed(2), cog.toFixed(2), profit.toFixed(2),
     ]
   })
   // Summary footer
   const totalGross = sales.reduce((sum, s) => sum + s.total, 0)
-  const totalCOG = sales.reduce((sum, s) => sum + s.items.reduce((p, i) => p + i.cost * i.quantity, 0), 0)
-  const totalProfit = sales.reduce((sum, s) => sum + s.items.reduce((p, i) => p + (i.price - i.cost) * i.quantity, 0), 0)
+  const totalCOG = sales.reduce((sum, s) => sum + (s.items ?? []).reduce((p, i) => p + i.cost * i.quantity, 0), 0)
+  const totalProfit = sales.reduce((sum, s) => sum + (s.items ?? []).reduce((p, i) => p + (i.price - i.cost) * i.quantity, 0), 0)
   rows.push(["", "", "", "TOTAL", "", "", totalGross.toFixed(2), totalCOG.toFixed(2), totalProfit.toFixed(2)])
   downloadCSV(buildCSV(headers, rows), `sales-summary_${label}.csv`)
 }
@@ -114,7 +115,7 @@ function exportSalesLineItems(sales: Sale[], label: string) {
   ]
   const rows: unknown[][] = []
   for (const s of sales) {
-    for (const item of s.items) {
+    for (const item of (s.items ?? [])) {
       rows.push([
         s.id ?? "", fmtDate(s.createdAt), s.paymentMethod.toUpperCase(),
         item.productName, item.quantity,
@@ -132,9 +133,9 @@ function exportDailySummary(sales: Sale[], label: string) {
   const map = new Map<string, { gross: number; cog: number; profit: number; txCount: number; itemsSold: number }>()
   for (const s of sales) {
     const date = fmtDateOnly(s.createdAt)
-    const cog = s.items.reduce((sum, i) => sum + i.cost * i.quantity, 0)
-    const profit = s.items.reduce((sum, i) => sum + (i.price - i.cost) * i.quantity, 0)
-    const qty = s.items.reduce((sum, i) => sum + i.quantity, 0)
+    const cog = (s.items ?? []).reduce((sum, i) => sum + i.cost * i.quantity, 0)
+    const profit = (s.items ?? []).reduce((sum, i) => sum + (i.price - i.cost) * i.quantity, 0)
+    const qty = (s.items ?? []).reduce((sum, i) => sum + i.quantity, 0)
     const ex = map.get(date)
     if (ex) { ex.gross += s.total; ex.cog += cog; ex.profit += profit; ex.txCount++; ex.itemsSold += qty }
     else map.set(date, { gross: s.total, cog, profit, txCount: 1, itemsSold: qty })
@@ -153,7 +154,7 @@ function exportDailySummary(sales: Sale[], label: string) {
 function exportProductPerformance(sales: Sale[], label: string) {
   const map = new Map<string, { name: string; qty: number; revenue: number; cog: number; profit: number; txCount: number }>()
   for (const s of sales) {
-    for (const item of s.items) {
+    for (const item of (s.items ?? [])) {
       const ex = map.get(item.productId)
       const itemProfit = (item.price - item.cost) * item.quantity
       if (ex) { ex.qty += item.quantity; ex.revenue += item.subtotal; ex.cog += item.cost * item.quantity; ex.profit += itemProfit; ex.txCount++ }
@@ -354,14 +355,14 @@ export default function ReportsPage() {
     const gross = activeTodaySales.reduce((sum, s) => sum + s.total, 0)
     const profit = activeTodaySales.reduce((sum, s) => sum + s.profit, 0)
     const txCount = activeTodaySales.length
-    const itemsSold = activeTodaySales.reduce((sum, s) => sum + s.items.reduce((n, i) => n + i.quantity, 0), 0)
+    const itemsSold = activeTodaySales.reduce((sum, s) => sum + (s.items ?? []).reduce((n, i) => n + i.quantity, 0), 0)
     const eGross = todayEwallet.reduce((sum, t) => sum + t.amount, 0)
     const eProfit = todayEwallet.reduce((sum, t) => sum + Math.abs(t.profit), 0)
     const effectiveTobaccoIds = tobaccoIdsFromApi.size > 0 ? tobaccoIdsFromApi : tobaccoProductIds
-    const tobaccoGross  = activeTodaySales.reduce((sum, s) => sum + s.items.filter(i => effectiveTobaccoIds.has(i.productId)).reduce((p, i) => p + i.subtotal, 0), 0)
-    const tobaccoProfit = activeTodaySales.reduce((sum, s) => sum + s.items.filter(i => effectiveTobaccoIds.has(i.productId)).reduce((p, i) => p + (i.price - i.cost) * i.quantity, 0), 0)
+    const tobaccoGross  = activeTodaySales.reduce((sum, s) => sum + (s.items ?? []).filter(i => effectiveTobaccoIds.has(i.productId)).reduce((p, i) => p + i.subtotal, 0), 0)
+    const tobaccoProfit = activeTodaySales.reduce((sum, s) => sum + (s.items ?? []).filter(i => effectiveTobaccoIds.has(i.productId)).reduce((p, i) => p + (i.price - i.cost) * i.quantity, 0), 0)
     const topItems = Object.values(
-      activeTodaySales.flatMap(s => s.items).reduce((acc, i) => {
+      activeTodaySales.flatMap(s => s.items ?? []).reduce((acc, i) => {
         if (!acc[i.productId]) acc[i.productId] = { name: i.productName, qty: 0, revenue: 0 }
         acc[i.productId].qty += i.quantity
         acc[i.productId].revenue += i.subtotal

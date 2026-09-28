@@ -99,16 +99,8 @@ export async function loadReports(
   if (fetchPromise && memCacheKey === key) return fetchPromise
 
   const doLoad = async (): Promise<ReportsData> => {
-    // 3. IDB hit
-    const cached = await idbGet(storeId, key)
-    if (cached && cached.storeId === storeId) {
-      memCache = cached
-      memCacheKey = key
-      notify()
-      fetchReports(storeId, dateRange).catch(() => {})
-      return cached
-    }
-    // 4. Fetch from API
+    // Always fetch fresh from API — sales data changes constantly
+    // and stale IDB cache causes missing items in the transaction list
     return fetchReports(storeId, dateRange)
   }
 

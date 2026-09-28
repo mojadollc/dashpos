@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { isOnline } from "@/lib/offline-sync"
-import { offlineAddSale, offlineAddUtang } from "@/lib/offline/services"
 import type { Product, UtangRecord, LoyaltyCustomer } from "@/lib/firebase/types"
 import { getStoreId } from "@/lib/store-id"
 import { useToast } from "@/hooks/use-toast"
@@ -57,7 +56,17 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
   const [loyaltyCoinsEarned, setLoyaltyCoinsEarned] = useState(0)
   const [loyaltyLookingUp, setLoyaltyLookingUp] = useState(false)
   const [loyaltyDone, setLoyaltyDone] = useState(false)
+  const [online, setOnline] = useState(true)
   const { toast } = useToast()
+
+  useEffect(() => {
+    setOnline(navigator.onLine)
+    const up = () => setOnline(true)
+    const down = () => setOnline(false)
+    window.addEventListener("online", up)
+    window.addEventListener("offline", down)
+    return () => { window.removeEventListener("online", up); window.removeEventListener("offline", down) }
+  }, [])
   // Pre-fetch store settings when dialog opens so checkout doesn't wait
   const storeSettingsRef = useRef<{ name: string; address: string; phone?: string; businessType?: string; region?: string; province?: string; city?: string; barangay?: string } | null>(null)
   const utangDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -105,22 +114,8 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
         }
 
         if (!isOnline()) {
-          const storeId = getStoreId()
-          const storeName = localStorage.getItem("storeName") || "My Store"
-          offlineAddUtang({
-            customerName: utangCustomer.trim(),
-            storeId,
-            storeName,
-            items: cart.map(item => ({ productName: item.name, quantity: item.quantity, price: item.price, subtotal: item.subtotal })),
-            totalAmount: total,
-            amountPaid: 0,
-            balance: total,
-            status: "active",
-          })
-          toast({ title: "📴 Utang saved offline", description: "Will sync when internet returns" })
-          setSaleSnapshot({ cart: [...cart], total, change: 0, paymentMethod: "utang" })
-          bustReportsCache(); onSuccess()
-          setSaleComplete(true)
+          toast({ title: "❌ No internet connection", description: "Please check your connection and try again.", variant: "destructive" })
+          setIsProcessing(false)
           return
         }
 
@@ -162,25 +157,8 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
 
       // ── Regular sale (cash / gcash / maya) ──
       if (!isOnline()) {
-        offlineAddSale({
-          items: cart.map(item => ({
-            productId: item.id!,
-            productName: item.name,
-            quantity: item.quantity,
-            price: item.price,
-            cost: item.cost,
-            subtotal: item.subtotal,
-          })),
-          total,
-          profit,
-          paymentMethod: paymentMethod as "cash" | "gcash" | "maya",
-          status: "completed",
-        })
-        toast({ title: "📴 Sale saved offline", description: "Will sync when internet returns" })
-        setSaleSnapshot({ cart: [...cart], total, change, paymentMethod })
-        bustReportsCache(); onSuccess()
-        setSaleComplete(true)
-        setLoyaltyStep(false) // skip loyalty when offline
+        toast({ title: "❌ No internet connection", description: "Please check your connection and try again.", variant: "destructive" })
+        setIsProcessing(false)
         return
       }
 
@@ -573,6 +551,14 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
         </DialogHeader>
 
         <div className="space-y-4 overflow-y-auto px-6 flex-1">
+          {/* Offline warning */}
+          {!online && (
+            <div className="rounded-lg border border-red-300 bg-red-50 p-3 flex items-center gap-2 text-red-700 text-sm">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              No internet — sales cannot be processed offline.
+            </div>
+          )}
+
           {/* Order Summary */}
           <div className="rounded-lg bg-muted p-4 space-y-2">
             <div className="flex justify-between">
@@ -720,7 +706,7 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
           <Button variant="outline" onClick={onClose} disabled={isProcessing} className="bg-transparent">
             Cancel
           </Button>
-          <Button onClick={handleCheckout} disabled={(paymentMethod !== "utang" && !isValidPayment) || isProcessing} className="gap-2">
+          <Button onClick={handleCheckout} disabled={(paymentMethod !== "utang" && !isValidPayment) || isProcessing || !online} className="gap-2">
             <Check className="h-4 w-4" />
             {isProcessing ? "Processing..." : "Complete Sale"}
           </Button>

@@ -41,7 +41,7 @@ export function ProductBreakdown({ sales, isLoading }: { sales: Sale[]; isLoadin
   }>()
 
   for (const sale of activeSales) {
-    for (const item of sale.items) {
+    for (const item of (sale.items ?? [])) {
       const key = item.productId || item.productName
       const itemProfit = (item.price - item.cost) * item.quantity
       const ex = productMap.get(key)
@@ -241,7 +241,7 @@ export function SalesReport({ sales, isLoading, onRefresh, onVoid }: SalesReport
         {sales.map(sale => {
           const isVoided = sale.status === "voided"
           const isVoiding = voidingId === sale.id
-          const totalQty = sale.items.reduce((sum, i) => sum + i.quantity, 0)
+          const totalQty = (sale.items ?? []).reduce((sum, i) => sum + i.quantity, 0)
 
           return (
             <div
@@ -298,7 +298,7 @@ export function SalesReport({ sales, isLoading, onRefresh, onVoid }: SalesReport
 
               {/* Items */}
               <div className="px-3 pb-2 space-y-0.5">
-                {sale.items.map((item, idx) => (
+                {(sale.items ?? []).map((item, idx) => (
                   <div key={idx} className="flex items-center justify-between text-[12px]">
                     <span className="text-muted-foreground truncate flex-1">{item.quantity}× {item.productName}</span>
                     <span className={`font-medium shrink-0 ml-2 ${isVoided ? "line-through text-muted-foreground" : ""}`}>
