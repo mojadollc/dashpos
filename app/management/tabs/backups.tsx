@@ -60,12 +60,7 @@ export function BackupsTab() {
       const json = JSON.stringify(data, null, 2)
       const sizeKB = Math.round(json.length / 1024)
 
-      // Download
-      const blob = new Blob([json], { type: "application/json" })
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement("a")
-      a.href = url; a.download = filename; a.click()
-      URL.revokeObjectURL(url)
+      // No auto-download — user clicks Download button manually
 
       const record: BackupRecord = {
         id: now.toISOString(),
@@ -74,17 +69,27 @@ export function BackupsTab() {
         salesCount: data.sales.count,
         filename,
         sizeKB,
+        rawData: json,
       }
       const updated = [record, ...getHistory()]
       saveHistory(updated)
       setHistory(updated)
-      setStatus(`✅ Backup complete — ${data.inventory.count} products, ${data.sales.count} sales (${sizeKB} KB)`)
+      setStatus(`✅ Backup ready — ${data.inventory.count} products, ${data.sales.count} sales (${sizeKB} KB). Click Download to save.`)
     } catch (err: any) {
       setStatus(`❌ Failed: ${err.message}`)
     } finally {
       setLoading(false)
     }
   }, [storeId])
+
+  const downloadRecord = (r: BackupRecord) => {
+    if (!r.rawData) { setStatus("❌ No data stored for this backup. Run a new backup."); return }
+    const blob = new Blob([r.rawData], { type: "application/json" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url; a.download = r.filename; a.click()
+    URL.revokeObjectURL(url)
+  }
 
   const deleteRecord = (id: string) => {
     const updated = getHistory().filter(r => r.id !== id)
@@ -233,13 +238,22 @@ export function BackupsTab() {
                     <td className="px-5 py-3.5 text-slate-500 text-xs">{r.sizeKB} KB</td>
                     <td className="px-5 py-3.5 text-slate-400 text-xs font-mono">{r.filename}</td>
                     <td className="px-5 py-3.5 text-right">
-                      <button
-                        onClick={() => deleteRecord(r.id)}
-                        className="text-red-400 hover:text-red-600 transition-colors p-1 rounded"
-                        title="Remove from history"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => downloadRecord(r)}
+                          className="text-blue-500 hover:text-blue-700 transition-colors p-1 rounded"
+                          title="Download backup file"
+                        >
+                          <Download className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => deleteRecord(r.id)}
+                          className="text-red-400 hover:text-red-600 transition-colors p-1 rounded"
+                          title="Remove from history"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
