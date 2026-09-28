@@ -31,7 +31,7 @@ export function BranchManager() {
   const [loading, setLoading] = useState(true)
   const [showAdd, setShowAdd] = useState(false)
   const [saving, setSaving] = useState(false)
-  const activeId = getStoreId()
+  const [activeId, setActiveId] = useState("")
 
   const [form, setForm] = useState({
     branchName: "", branchExternalId: "", address: "", phone: "", ownerPin: "",
@@ -74,7 +74,7 @@ export function BranchManager() {
     }
   }
 
-  useEffect(() => { reload() }, [])
+  useEffect(() => { setActiveId(getStoreId()); reload() }, [])
 
   const generateId = () => {
     const n = String(Math.floor(1000 + Math.random() * 9000))

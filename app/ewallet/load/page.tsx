@@ -73,23 +73,16 @@ function readSkuCache(storeId: string): { products: Product[]; networks: string[
 }
 
 export default function ELoadPage() {
-  const router = useRouter()
-  const storeId = ""
-  const _initial = typeof window !== "undefined" ? readSkuCache(getStoreId()) : null
-  const _initialMobile = _initial
-    ? _initial.networks.filter(n => MOBILE_NETWORKS.some(m => n.toUpperCase().includes(m)))
-    : []
-
   const [step, setStep] = useState<Step>("browse")
-  const [products, setProducts] = useState<Product[]>(_initial?.products ?? [])
-  const [networks, setNetworks] = useState<string[]>(_initial?.networks ?? [])
-  const [selectedNetwork, setSelectedNetwork] = useState<string>(_initialMobile[0] ?? _initial?.networks[0] ?? "")
+  const [products, setProducts] = useState<Product[]>([])
+  const [networks, setNetworks] = useState<string[]>([])
+  const [selectedNetwork, setSelectedNetwork] = useState<string>("")
   const [selectedType, setSelectedType] = useState<string>("mobile")
   const [filter, setFilter] = useState("all")
   const [search, setSearch] = useState("")
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null)
   const [phone, setPhone] = useState("")
-  const [loading, setLoading] = useState(!_initial) // false if cache hit — no spinner
+  const [loading, setLoading] = useState(true)
   const [processing, setProcessing] = useState(false)
   const [txnId, setTxnId] = useState("")
   const [error, setError] = useState("")
@@ -149,6 +142,17 @@ export default function ELoadPage() {
     storeName.current = localStorage.getItem("storeName") || "Payroo POS"
     const cached = localStorage.getItem("gbits_balance")
     if (cached) setWalletBalance(parseFloat(cached))
+
+    // Seed from sessionStorage cache immediately (avoids spinner on revisit)
+    const cachedSkus = readSkuCache(sid)
+    if (cachedSkus) {
+      setProducts(cachedSkus.products)
+      setNetworks(cachedSkus.networks)
+      const mobile = cachedSkus.networks.filter(n => MOBILE_NETWORKS.some(m => n.toUpperCase().includes(m)))
+      setSelectedNetwork(mobile[0] ?? cachedSkus.networks[0] ?? "")
+      setLoading(false)
+    }
+
     // If no cache, do full load; otherwise just background refresh
     loadSkus()
 
