@@ -31,14 +31,16 @@ const AuthContext = createContext<AuthState>({
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
-  const [user, setUser] = useState<StoreUser | null>(() => {
-    if (typeof window === "undefined") return null
+  const [user, setUser] = useState<StoreUser | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
     try {
       const stored = localStorage.getItem(AUTH_KEY)
-      return stored ? JSON.parse(stored) : null
-    } catch { return null }
-  })
-  const [loading] = useState(false)
+      if (stored) setUser(JSON.parse(stored))
+    } catch {}
+    setLoading(false)
+  }, [])
 
   const login = useCallback((u: StoreUser) => {
     setUser(u)
@@ -51,16 +53,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(AUTH_TS_KEY)
   }, [])
 
-  // Poll /api/auth/verify every 30s and on visibilitychange.
+  // Poll /api/auth/verify every 60s and on visibilitychange.
   // If updatedAt changed (PIN was reset) or user is deactivated → force logout.
+  // Only starts after loading is done to avoid racing with the initial hydration.
   useEffect(() => {
-    if (!user?.id) return
+    if (loading || !user?.id) return
+
+    let cancelled = false
 
     const check = async () => {
       try {
         const res = await fetch(`/api/auth/verify?id=${user.id}`, { cache: "no-store" })
-        if (!res.ok) return
+        if (!res.ok || cancelled) return
         const { valid, ts } = await res.json()
+        if (cancelled) return
         if (!valid) {
           logout()
           router.replace("/login")
@@ -68,21 +74,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         const storedTs = localStorage.getItem(AUTH_TS_KEY)
         if (storedTs && ts && String(ts) !== storedTs) {
-          // PIN or account was changed — invalidate this session
           logout()
           router.replace("/login")
         }
       } catch { /* network error — stay logged in */ }
     }
 
-    check()
-    const interval = setInterval(check, 30_000)
+    // Delay first check by 2s so it doesn't race with page load
+    const initial = setTimeout(check, 2000)
+    const interval = setInterval(check, 60_000)
     const onVisible = () => { if (document.visibilityState === "visible") check() }
     document.addEventListener("visibilitychange", onVisible)
-    return () => { clearInterval(interval); document.removeEventListener("visibilitychange", onVisible) }
-  }, [user?.id, logout, router])
-
-  useEffect(() => {}, [])
+    return () => {
+      cancelled = true
+      clearTimeout(initial)
+      clearInterval(interval)
+      document.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [loading, user?.id, logout, router])
 
   const isOwner = user?.role === "owner"
   const isSubAdmin = user?.role === "subadmin"

@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
     }
     const limit = (from && to) ? 5000 : 500
     const items = await prisma.sale.findMany({ where, include: { items: true }, orderBy: { createdAt: "desc" }, take: limit })
-    return NextResponse.json({ data: items }, { headers: { "Cache-Control": "private, no-store" } })
+    return NextResponse.json({ data: items }, { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } })
   } catch (err: any) {
     console.error("[sales GET]", err.message)
     return NextResponse.json({ error: err.message, data: [] }, { status: 500 })

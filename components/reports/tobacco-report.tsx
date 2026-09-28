@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Cigarette, TrendingUp, Package, DollarSign, Loader2 } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getStoreId } from "@/lib/store-id"
@@ -29,6 +29,15 @@ interface TobaccoData {
 interface Props {
   dateRange?: { from: Date; to: Date }
   isLoading?: boolean
+}
+
+// ── Module-level cache — survives React unmount/remount and page navigation ──
+// Key = storeId + date range string so switching ranges doesn't show stale data
+let _cache: Record<string, TobaccoData> = {}
+
+function cacheKey(storeId: string, dateRange?: { from: Date; to: Date }): string {
+  if (!dateRange) return storeId
+  return `${storeId}_${dateRange.from.toISOString()}_${dateRange.to.toISOString()}`
 }
 
 function fmt(n: number) {
@@ -107,24 +116,55 @@ function CostCapitalTable({ rows }: { rows: CostRow[] }) {
 }
 
 export function TobaccoReport({ dateRange, isLoading: parentLoading }: Props) {
-  const [data, setData] = useState<TobaccoData | null>(null)
-  const [loading, setLoading] = useState(false)
+  const storeId = getStoreId()
+  const key = cacheKey(storeId, dateRange)
+
+  // Seed state from module-level cache immediately — no zeros on remount/refresh
+  const [data, setData] = useState<TobaccoData | null>(() => _cache[key] ?? null)
+  const [fetching, setFetching] = useState(false)
+  const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    const storeId = getStoreId()
     if (!storeId) return
-    setLoading(true)
+
+    const currentKey = cacheKey(storeId, dateRange)
+
+    // Show cached data for this range immediately while re-fetching in background
+    if (_cache[currentKey]) {
+      setData(_cache[currentKey])
+    }
+
+    // Cancel any in-flight request for a previous range
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+
+    setFetching(true)
+
     const params = new URLSearchParams({ storeId })
     if (dateRange?.from) params.set("from", dateRange.from.toISOString())
     if (dateRange?.to) params.set("to", dateRange.to.toISOString())
-    fetch(`/api/reports/tobacco?${params}`)
-      .then(r => r.json())
-      .then(({ data }) => setData(data))
-      .catch(console.error)
-      .finally(() => setLoading(false))
-  }, [dateRange])
 
-  if (loading || parentLoading) {
+    fetch(`/api/reports/tobacco?${params}`, { signal: controller.signal })
+      .then(r => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.json()
+      })
+      .then(({ data: fresh }) => {
+        if (!fresh) return
+        _cache[currentKey] = fresh   // persist in module cache
+        setData(fresh)
+      })
+      .catch(err => {
+        if (err.name !== "AbortError") console.error("[TobaccoReport]", err)
+      })
+      .finally(() => setFetching(false))
+
+    return () => { controller.abort() }
+  }, [storeId, dateRange])
+
+  // Show spinner only when there is truly no data at all yet (first ever load)
+  if ((fetching || parentLoading) && !data) {
     return (
       <div className="flex items-center justify-center py-16">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -133,14 +173,16 @@ export function TobaccoReport({ dateRange, isLoading: parentLoading }: Props) {
   }
 
   const totals = data?.totals ?? { gross: 0, net: 0, qtySold: 0, stockValue: 0 }
-  // Always use server-computed today — it queries only tobacco saleItems directly
   const today  = data?.today  ?? { gross: 0, net: 0, qtySold: 0 }
 
   return (
     <div className="space-y-4">
       {/* Period summary cards */}
       <div>
-        <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wide">Selected Period — Tobacco Only</p>
+        <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wide">
+          Selected Period — Tobacco Only
+          {fetching && <span className="ml-2 text-[10px] normal-case font-normal opacity-60">refreshing…</span>}
+        </p>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border bg-card p-3">
             <p className="text-[11px] text-muted-foreground flex items-center gap-1 mb-1">

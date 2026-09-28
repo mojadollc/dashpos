@@ -80,16 +80,16 @@ export function useSubscription(): SubscriptionState {
 }
 
 function useSubscriptionInternal(): SubscriptionState {
-  const [state, setState] = useState<SubscriptionState>(() => {
-    if (typeof window === "undefined") return EMPTY_STATE
+  const [state, setState] = useState<SubscriptionState>(EMPTY_STATE)
+
+  // Hydrate from localStorage only on the client after first paint
+  // to avoid SSR/client hydration mismatch (React error #418)
+  useEffect(() => {
     const hasSession = !!localStorage.getItem("pos_ext_id")
-    if (!hasSession) return { ...EMPTY_STATE, loading: false }
-    // Only use cache as initial state if it shows active — never block on stale expired cache.
-    // The API refresh will always run and overwrite this.
+    if (!hasSession) { setState(s => ({ ...s, loading: false })); return }
     const cached = readCache()
-    if (cached?.isActive) return cached
-    return EMPTY_STATE
-  })
+    if (cached?.isActive) setState(cached)
+  }, [])
 
   const refresh = useCallback(async () => {
     const externalId = typeof window !== "undefined" ? localStorage.getItem("pos_ext_id") : null

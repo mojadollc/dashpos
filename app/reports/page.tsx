@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef, useMemo } from "react"
+import { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import { TrendingUp, ShoppingCart, Wallet, Download, CalendarDays, Receipt, BadgeDollarSign, CircleDollarSign, ChevronDown, ArrowUpRight, Activity, Cigarette, Package } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -40,11 +40,8 @@ import { useAuth } from "@/hooks/use-auth"
 import { useSubscription } from "@/hooks/use-subscription"
 import { getStoreId } from "@/lib/store-id"
 import {
-  loadReports,
   subscribeReports,
-  getMemReports,
   invalidateReports,
-  type ReportsData,
 } from "@/lib/reports/reports-store"
 import { todayStartPH, toPHDateString } from "@/lib/ph-time"
 import { getMemCache as getPosMemCache } from "@/lib/pos/product-store"
@@ -227,10 +224,9 @@ export default function ReportsPage() {
   const { features, tier } = useSubscription()
   const canExport = features.exportData && tier !== "basic"
 
-  const cached = getMemReports()
-  const [sales, setSales] = useState<Sale[]>(cached?.sales ?? [])
-  const [ewalletTransactions, setEWalletTransactions] = useState<EWalletTransaction[]>(cached?.ewallet ?? [])
-  const [billPayments, setBillPayments] = useState<any[]>(cached?.bills ?? [])
+  const [sales, setSales] = useState<Sale[]>([])
+  const [ewalletTransactions, setEWalletTransactions] = useState<EWalletTransaction[]>([])
+  const [billPayments, setBillPayments] = useState<any[]>([])
   const [products, setProducts] = useState<Product[]>(() => getPosMemCache() as unknown as Product[])
   const [todaySales, setTodaySales] = useState<Sale[]>([])
   const [tobaccoProductIds, setTobaccoProductIds] = useState<Set<string>>(() => {
@@ -241,42 +237,56 @@ export default function ReportsPage() {
     }).map(p => p.id!))
   })
   const [tobaccoIdsFromApi, setTobaccoIdsFromApi] = useState<Set<string>>(new Set())
-  const [isLoading, setIsLoading] = useState(!cached)
+  const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const productsLoadedRef = useRef<string>("")
   // Default to last 7 days — computed fresh on mount so "to" is always now
   const [dateRange, setDateRange] = useState<{ from: Date; to: Date }>(getDefaultRange)
 
-  useEffect(() => {
-    const storeId = getStoreId()
-    if (!storeId) { setIsLoading(false); return }
+  // dateRangeRef always holds the latest range so subscriber callbacks never use stale closure
+  const dateRangeRef = useRef(dateRange)
+  useEffect(() => { dateRangeRef.current = dateRange }, [dateRange])
 
+  const fetchAll = useCallback((storeId: string, range: { from: Date; to: Date }) => {
+    setIsLoading(true)
     setLoadError(null)
 
-    const unsub = subscribeReports(() => {
-      const latest = getMemReports()
-      if (latest) {
-        setSales(latest.sales)
-        setEWalletTransactions(latest.ewallet)
-        setBillPayments(latest.bills)
-        setIsLoading(false)
-      }
-    })
+    const params = new URLSearchParams({ storeId })
+    params.set("from", toPHDateString(range.from))
+    params.set("to", toPHDateString(range.to))
 
-    // Load immediately — memory hit is instant, IDB hit is fast, API is background
-    loadReports(storeId, dateRange)
-      .then(data => {
-        setSales(data.sales)
-        setEWalletTransactions(data.ewallet)
-        setBillPayments(data.bills)
-        setIsLoading(false)
+    // All three fetches go directly to the database — no cache
+    Promise.all([
+      fetch(`/api/sales?${params}`, { cache: "no-store" }).then(r => r.json()),
+      fetch(`/api/ewallet-transactions?${params}`, { cache: "no-store" }).then(r => r.json()),
+      fetch(`/api/bill-payments?${params}`, { cache: "no-store" }).then(r => r.json()),
+    ])
+      .then(([salesJson, ewalletJson, billsJson]) => {
+        setSales(salesJson.data ?? [])
+        setEWalletTransactions(ewalletJson.data ?? [])
+        setBillPayments(billsJson.data ?? [])
       })
-      .catch(err => {
-        setLoadError(err.message)
-        setIsLoading(false)
-      })
+      .catch(err => setLoadError(err.message))
+      .finally(() => setIsLoading(false))
 
-    // Refresh products from POS cache if it has loaded since mount
+    // Today's sales — always a separate query so Today card is accurate regardless of range
+    const todayStr = toPHDateString(new Date())
+    fetch(`/api/sales?storeId=${storeId}&from=${todayStr}&to=${todayStr}`, { cache: "no-store" })
+      .then(r => r.json())
+      .then(({ data }) => { if (Array.isArray(data)) setTodaySales(data) })
+      .catch(() => {})
+
+    // Tobacco product IDs for the Today card
+    fetch(`/api/reports/tobacco?storeId=${storeId}`, { cache: "no-store" })
+      .then(r => r.json())
+      .then(({ data }) => {
+        if (data?.grossIncome) {
+          setTobaccoIdsFromApi(new Set(data.grossIncome.map((r: { productId: string }) => r.productId)))
+        }
+      })
+      .catch(() => {})
+
+    // Products from POS memory cache
     if (productsLoadedRef.current !== storeId) {
       const posCache = getPosMemCache()
       if (posCache.length > 0) {
@@ -290,35 +300,27 @@ export default function ReportsPage() {
         productsLoadedRef.current = storeId
       }
     }
+  }, [])
 
-    // Fetch tobacco product IDs from the API — no date filter needed, just need the IDs
-    // Run once per storeId, not per dateRange change
-    const tobaccoParams = new URLSearchParams({ storeId })
-    fetch(`/api/reports/tobacco?${tobaccoParams}`)
-      .then(r => r.json())
-      .then(({ data }) => {
-        // grossIncome contains ALL tobacco products (even with 0 sales) — use as ID source
-        if (data?.grossIncome) {
-          setTobaccoIdsFromApi(new Set(data.grossIncome.map((r: { productId: string }) => r.productId)))
-        }
-      })
-      .catch(() => {})
+  useEffect(() => {
+    const storeId = getStoreId()
+    if (!storeId) { setIsLoading(false); return }
 
-    // Always fetch today's sales separately so the Today card is accurate
-    // regardless of the selected date range
-    const todayStr = toPHDateString(new Date())
-    const todayParams = new URLSearchParams({ storeId, from: todayStr, to: todayStr })
-    fetch(`/api/sales?${todayParams}`)
-      .then(r => r.json())
-      .then(({ data }) => { if (Array.isArray(data)) setTodaySales(data) })
-      .catch(() => {})
+    fetchAll(storeId, dateRange)
+
+    // Re-fetch from DB whenever a sale completes — uses ref so range is always current
+    const unsub = subscribeReports(() => {
+      fetchAll(storeId, dateRangeRef.current)
+    })
 
     return unsub
-  }, [dateRange])
+  }, [dateRange, fetchAll])
 
   const loadData = () => {
+    const storeId = getStoreId()
+    if (!storeId) return
     invalidateReports()
-    setDateRange(d => ({ ...d, to: new Date() }))
+    fetchAll(storeId, dateRangeRef.current)
   }
 
   // Instantly mark a sale as voided in local state — no wait for API reload

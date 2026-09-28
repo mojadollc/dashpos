@@ -18,6 +18,7 @@ import { isOnline } from "@/lib/offline-sync"
 import type { Product, UtangRecord, LoyaltyCustomer } from "@/lib/firebase/types"
 import { getStoreId } from "@/lib/store-id"
 import { useToast } from "@/hooks/use-toast"
+import { invalidateReports } from "@/lib/reports/reports-store"
 
 interface CartItem extends Product {
   quantity: number
@@ -40,13 +41,7 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
   const [saleSnapshot, setSaleSnapshot] = useState<{ cart: CartItem[]; total: number; change: number; paymentMethod: string } | null>(null)
   const [utangCustomer, setUtangCustomer] = useState("")
 
-  // Bust reports cache so the new sale appears immediately when user visits Reports
-  const bustReportsCache = () => {
-    try {
-      const storeId = typeof window !== "undefined" ? localStorage.getItem("pos_ext_id") : null
-      if (storeId) sessionStorage.removeItem(`reports_cache_${storeId}`)
-    } catch {}
-  }
+
   const [utangWarnings, setUtangWarnings] = useState<UtangRecord[]>([])
   const [utangChecked, setUtangChecked] = useState(false)
   // Loyalty
@@ -142,7 +137,7 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
           status: "active" as const,
         }
         setSaleSnapshot({ cart: [...cart], total, change: 0, paymentMethod: "utang" })
-        bustReportsCache(); onSuccess()
+        invalidateReports(); onSuccess()
         setSaleComplete(true)
         setIsProcessing(false)
 
@@ -222,7 +217,7 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
       }
 
       setSaleSnapshot(snap)
-      bustReportsCache(); onSuccess()
+      invalidateReports(); onSuccess()
       setSaleComplete(true)
       setLoyaltyStep(true)
       setIsProcessing(false)
