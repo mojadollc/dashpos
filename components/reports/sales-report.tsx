@@ -241,7 +241,9 @@ export function SalesReport({ sales, isLoading, onRefresh, onVoid }: SalesReport
         {sales.map(sale => {
           const isVoided = sale.status === "voided"
           const isVoiding = voidingId === sale.id
-          const totalQty = (sale.items ?? []).reduce((sum, i) => sum + i.quantity, 0)
+          const saleItems = sale.items ?? []
+          const totalQty = saleItems.reduce((sum, i) => sum + i.quantity, 0)
+          const hasItems = saleItems.length > 0
 
           return (
             <div
@@ -263,7 +265,10 @@ export function SalesReport({ sales, isLoading, onRefresh, onVoid }: SalesReport
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[13px] font-semibold">{totalQty} item{totalQty !== 1 ? "s" : ""}</span>
+                    {hasItems
+                      ? <span className="text-[13px] font-semibold">{totalQty} item{totalQty !== 1 ? "s" : ""}</span>
+                      : <span className="text-[13px] font-semibold text-muted-foreground">items unavailable</span>
+                    }
                     <Badge variant="outline" className={`text-[10px] h-4 px-1.5 capitalize ${
                       sale.paymentMethod === "utang" ? "border-red-300 text-red-600 bg-red-50" : ""
                     }`}>
@@ -297,16 +302,20 @@ export function SalesReport({ sales, isLoading, onRefresh, onVoid }: SalesReport
               </div>
 
               {/* Items */}
-              <div className="px-3 pb-2 space-y-0.5">
-                {(sale.items ?? []).map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between text-[12px]">
-                    <span className="text-muted-foreground truncate flex-1">{item.quantity}× {item.productName}</span>
-                    <span className={`font-medium shrink-0 ml-2 ${isVoided ? "line-through text-muted-foreground" : ""}`}>
-                      ₱{item.subtotal.toFixed(2)}
-                    </span>
-                  </div>
-                ))}
-              </div>
+              {hasItems ? (
+                <div className="px-3 pb-2 space-y-0.5">
+                  {saleItems.map((item, idx) => (
+                    <div key={idx} className="flex items-center justify-between text-[12px]">
+                      <span className="text-muted-foreground truncate flex-1">{item.quantity}× {item.productName}</span>
+                      <span className={`font-medium shrink-0 ml-2 ${isVoided ? "line-through text-muted-foreground" : ""}`}>
+                        ₱{item.subtotal.toFixed(2)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="px-3 pb-2 text-[11px] text-muted-foreground/60 italic">Item details not recorded for this sale</p>
+              )}
 
               {isOwner && !isVoided && (
                 <div className="px-3 pb-2">
