@@ -35,17 +35,22 @@ export function BackupsTab() {
   const [history, setHistory] = useState<BackupRecord[]>([])
   const [loading, setLoading] = useState(false)
   const [status, setStatus] = useState("")
+  const [storeId, setStoreId] = useState("")
 
-  useEffect(() => { setHistory(getHistory()) }, [])
+  useEffect(() => {
+    setHistory(getHistory())
+    const saved = localStorage.getItem("pos_ext_id") || ""
+    setStoreId(saved)
+  }, [])
 
   const runBackup = useCallback(async () => {
-    const storeId = getStoreId()
-    if (!storeId) { setStatus("❌ No store logged in."); return }
+    const sid = storeId.trim()
+    if (!sid) { setStatus("❌ Enter a Store ID first."); return }
 
     setLoading(true)
     setStatus("🔄 Running backup…")
     try {
-      const res = await fetch(`/api/backup?storeId=${storeId}`)
+      const res = await fetch(`/api/backup?storeId=${sid}`)
       if (!res.ok) throw new Error(await res.text())
       const data = await res.json()
 
@@ -79,7 +84,7 @@ export function BackupsTab() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [storeId])
 
   const deleteRecord = (id: string) => {
     const updated = getHistory().filter(r => r.id !== id)
@@ -143,6 +148,16 @@ export function BackupsTab() {
             <p className="text-xs text-slate-500 mt-0.5">
               Auto-schedule: every {BACKUP_INTERVAL_DAYS} days · Includes inventory + sales + daily summaries · Saved to your Downloads folder
             </p>
+            <div className="flex items-center gap-2 mt-3">
+              <label className="text-xs font-semibold text-slate-600 whitespace-nowrap">Store ID:</label>
+              <input
+                type="text"
+                value={storeId}
+                onChange={e => setStoreId(e.target.value)}
+                placeholder="e.g. 8807"
+                className="h-8 px-3 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400 w-36"
+              />
+            </div>
           </div>
           <div className="sm:ml-auto flex gap-2 flex-wrap">
             <Button onClick={runBackup} disabled={loading} size="sm" className="bg-slate-900 hover:bg-slate-800 text-white">
