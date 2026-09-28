@@ -75,9 +75,8 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
 export function useSubscription(): SubscriptionState {
   const ctx = useContext(SubscriptionContext)
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const standalone = ctx ? null : useSubscriptionInternal()
-  return ctx ?? standalone!
+  const standalone = useSubscriptionInternal()
+  return ctx ?? standalone
 }
 
 function useSubscriptionInternal(): SubscriptionState {
