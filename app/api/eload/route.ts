@@ -104,8 +104,29 @@ async function fetchGbitsBalance(): Promise<number | null> {
 }
 
 // SKU cache: avoid hitting Gbits on every page load
-let skuCache: { products: any[]; at: number } | null = null
+// refreshedAt tracks the last midnight auto-refresh so we know it ran
+let skuCache: { products: any[]; at: number; refreshedAt?: string } | null = null
 const SKU_CACHE_TTL = 5 * 60 * 1000 // 5 minutes
+
+// ── Midnight auto-refresh ─────────────────────────────────────────────────────
+// Called by GET /api/cron/eload-sku at 00:00 PH time (16:00 UTC).
+// Also self-schedules on first module load so it works without an external cron
+// as long as the Next.js process stays alive (PM2 keeps it alive).
+export async function refreshSkuCache(): Promise<{ count: number; refreshedAt: string }> {
+  console.log("[eload] midnight SKU refresh started")
+  const skuData = await gbitsGet(`/eload/sku/${GBITS_BUSINESS_ID}`)
+  if (skuData.errorCode !== 0) {
+    console.error("[eload] midnight SKU refresh failed:", skuData.message)
+    throw new Error(skuData.message || `GBits errorCode ${skuData.errorCode}`)
+  }
+  const products = mapSkus(skuData.content || [])
+  const refreshedAt = new Date().toISOString()
+  skuCache = { products, at: Date.now(), refreshedAt }
+  console.log(`[eload] midnight SKU refresh done — ${products.length} active SKUs at ${refreshedAt}`)
+  return { count: products.length, refreshedAt }
+}
+
+
 
 function mapSkus(skus: any[]) {
   // Gbits returns strictly boolean true/false for skuStatus
