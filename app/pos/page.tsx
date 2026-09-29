@@ -206,45 +206,20 @@ export default function POSPage() {
         setProducts(data)
         setShuffledAndCache(data)
         productsRef.current = data
-        // Purge any cart items whose productId no longer exists in the catalog
-        // (can happen when migrating from Firebase → Postgres with new IDs)
-        setCart(prev => {
-          const idSet = new Set(data.map(p => p.id))
-          const cleaned = prev.filter(item => idSet.has(item.id!))
-          if (cleaned.length !== prev.length) {
-            try { localStorage.setItem(CART_KEY, JSON.stringify(cleaned)) } catch {}
-          }
-          return cleaned
-        })
       }
     })
 
     return unsub
   }, [])
 
-  // Sync cart stock after products update from background sync
-  const freshLoadedRef = useRef(false)
+  // Sync cart stock numbers after background product update — never remove items
   useEffect(() => {
     if (products.length === 0 || cart.length === 0) return
-    freshLoadedRef.current = true
-    let changed = false
-    const updated = cart.reduce<CartItem[]>((acc, item) => {
-      const liveProduct = products.find(p => p.id === item.id)
-      if (!liveProduct || liveProduct.stock <= 0) {
-        changed = true
-        toast({ title: "Removed from cart", description: `${item.name} is now out of stock`, variant: "destructive" })
-        return acc
-      }
-      if (item.quantity > liveProduct.stock) {
-        changed = true
-        toast({ title: "Quantity adjusted", description: `${item.name} reduced to ${liveProduct.stock} (stock updated)`, variant: "destructive" })
-        acc.push({ ...item, stock: liveProduct.stock, quantity: liveProduct.stock, subtotal: liveProduct.stock * item.price })
-      } else {
-        acc.push({ ...item, stock: liveProduct.stock })
-      }
-      return acc
-    }, [])
-    if (changed) setCart(updated)
+    setCart(prev => prev.map(item => {
+      const live = products.find(p => p.id === item.id)
+      if (!live) return item
+      return { ...item, stock: live.stock }
+    }))
   }, [products])
 
   // Block entire POS if subscription is expired — only after client mount to avoid hydration mismatch
