@@ -19,6 +19,8 @@ interface AuthState {
 
 const AUTH_KEY = "pos_current_user"
 const AUTH_TS_KEY = "pos_auth_ts"
+const VERIFY_INTERVAL_MS = 5 * 60 * 1000   // 5 minutes
+const VERIFY_COOLDOWN_MS = 2 * 60 * 1000   // skip re-check if last check < 2 min ago
 
 const AuthContext = createContext<AuthState>({
   user: null, loading: true,
@@ -53,36 +55,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(AUTH_TS_KEY)
   }, [])
 
-  // Poll /api/auth/verify every 60s and on visibilitychange.
-  // If updatedAt changed (PIN was reset) or user is deactivated → force logout.
-  // Only starts after loading is done to avoid racing with the initial hydration.
+  // Poll /api/auth/verify every 5 min and on visibilitychange.
+  // Only force-logout if the account is deactivated/deleted (valid: false).
+  // updatedAt comparison is intentionally removed — it caused spurious logouts
+  // on TWA/PWA when the DB record was touched by any admin action.
   useEffect(() => {
     if (loading || !user?.id) return
 
     let cancelled = false
+    let lastCheckedAt = 0
 
-    const check = async () => {
+    const check = async (force = false) => {
+      // Skip if checked recently (prevents rapid re-checks on visibilitychange)
+      if (!force && Date.now() - lastCheckedAt < VERIFY_COOLDOWN_MS) return
       try {
         const res = await fetch(`/api/auth/verify?id=${user.id}`, { cache: "no-store" })
         if (!res.ok || cancelled) return
-        const { valid, ts } = await res.json()
+        const { valid } = await res.json()
         if (cancelled) return
+        lastCheckedAt = Date.now()
         if (!valid) {
-          logout()
-          router.replace("/login")
-          return
-        }
-        const storedTs = localStorage.getItem(AUTH_TS_KEY)
-        if (storedTs && ts && String(ts) !== storedTs) {
           logout()
           router.replace("/login")
         }
       } catch { /* network error — stay logged in */ }
     }
 
-    // Delay first check by 2s so it doesn't race with page load
-    const initial = setTimeout(check, 2000)
-    const interval = setInterval(check, 60_000)
+    // Delay first check by 5s so it doesn't race with page load
+    const initial = setTimeout(() => check(true), 5000)
+    const interval = setInterval(() => check(true), VERIFY_INTERVAL_MS)
     const onVisible = () => { if (document.visibilityState === "visible") check() }
     document.addEventListener("visibilitychange", onVisible)
     return () => {
