@@ -554,75 +554,73 @@ export default function ReportsPage() {
             </div>
           </div>
           
-          {isLoading ? <TodayCardSkeleton /> : <div className="grid grid-cols-2 gap-3">
-            <div className="bg-background rounded-xl p-3 border">
-              <div className="flex items-center gap-1 mb-1">
-                <Receipt className="h-3 w-3 text-muted-foreground" />
-                <span className="text-[11px] text-muted-foreground">Gross Sales</span>
-              </div>
-              <div className="text-[15px] font-bold text-primary truncate">₱{today.gross.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">{today.txCount} txn{today.txCount !== 1 ? "s" : ""}</div>
-            </div>
-            
-            <div className="bg-background rounded-xl p-3 border">
-              <div className="flex items-center gap-1 mb-1">
-                <TrendingUp className="h-3 w-3 text-muted-foreground" />
-                <span className="text-[11px] text-muted-foreground">Net Profit</span>
-              </div>
-              <div className="text-[15px] font-bold text-green-600 truncate">₱{today.profit.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">{today.itemsSold} items sold</div>
-            </div>
-            
-            <div className="bg-background rounded-xl p-3 border">
-              <div className="flex items-center gap-1 mb-1">
-                <Wallet className="h-3 w-3 text-muted-foreground" />
-                <span className="text-[11px] text-muted-foreground">E-Wallet</span>
-              </div>
-              <div className="text-[15px] font-bold text-blue-600 truncate">₱{today.eGross.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">₱{today.eProfit.toFixed(2)} comm.</div>
-            </div>
-            
-            <div className="bg-background rounded-xl p-3 border">
-              <div className="flex items-center gap-1 mb-1">
-                <CircleDollarSign className="h-3 w-3 text-muted-foreground" />
-                <span className="text-[11px] text-muted-foreground">Today's Net Profit</span>
-              </div>
-              <div className="text-[15px] font-bold text-orange-600 truncate">₱{(today.profit + today.eProfit).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">Sales profit + E-Wallet comm.</div>
-            </div>
-
-            <div className="bg-background rounded-xl p-3 border col-span-2">
-              <div className="flex items-center gap-1 mb-1">
-                <Cigarette className="h-3 w-3 text-amber-600" />
-                <span className="text-[11px] text-muted-foreground">Tobacco (incl. in totals)</span>
-              </div>
-              <div className="flex items-center gap-4">
-                <div>
-                  <div className="text-[13px] font-bold text-amber-600">₱{today.tobaccoGross.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                  <div className="text-[10px] text-muted-foreground">Gross (collected)</div>
+          {isLoading ? <TodayCardSkeleton /> : (
+            <div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-background rounded-xl p-3 border">
+                  <div className="flex items-center gap-1 mb-1">
+                    <Receipt className="h-3 w-3 text-muted-foreground" />
+                    <span className="text-[11px] text-muted-foreground">Gross Sales</span>
+                  </div>
+                  <div className="text-[15px] font-bold text-primary truncate">₱{today.gross.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">{today.txCount} txn{today.txCount !== 1 ? "s" : ""}</div>
                 </div>
-                <div className="text-muted-foreground/30">|</div>
-                <div>
-                  <div className="text-[13px] font-bold text-green-600">₱{today.tobaccoProfit.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
-                  <div className="text-[10px] text-muted-foreground">Net profit</div>
+                <div className="bg-background rounded-xl p-3 border">
+                  <div className="flex items-center gap-1 mb-1">
+                    <TrendingUp className="h-3 w-3 text-muted-foreground" />
+                    <span className="text-[11px] text-muted-foreground">Net Profit</span>
+                  </div>
+                  <div className="text-[15px] font-bold text-green-600 truncate">₱{today.profit.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">{today.itemsSold} items sold</div>
+                </div>
+                <div className="bg-background rounded-xl p-3 border">
+                  <div className="flex items-center gap-1 mb-1">
+                    <Wallet className="h-3 w-3 text-muted-foreground" />
+                    <span className="text-[11px] text-muted-foreground">E-Wallet</span>
+                  </div>
+                  <div className="text-[15px] font-bold text-blue-600 truncate">₱{today.eGross.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">₱{today.eProfit.toFixed(2)} comm.</div>
+                </div>
+                <div className="bg-background rounded-xl p-3 border">
+                  <div className="flex items-center gap-1 mb-1">
+                    <CircleDollarSign className="h-3 w-3 text-muted-foreground" />
+                    <span className="text-[11px] text-muted-foreground">Today's Net Profit</span>
+                  </div>
+                  <div className="text-[15px] font-bold text-orange-600 truncate">₱{(today.profit + today.eProfit).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">Sales profit + E-Wallet comm.</div>
+                </div>
+                <div className="bg-background rounded-xl p-3 border col-span-2">
+                  <div className="flex items-center gap-1 mb-1">
+                    <Cigarette className="h-3 w-3 text-amber-600" />
+                    <span className="text-[11px] text-muted-foreground">Tobacco (incl. in totals)</span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <div>
+                      <div className="text-[13px] font-bold text-amber-600">₱{today.tobaccoGross.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                      <div className="text-[10px] text-muted-foreground">Gross (collected)</div>
+                    </div>
+                    <div className="text-muted-foreground/30">|</div>
+                    <div>
+                      <div className="text-[13px] font-bold text-green-600">₱{today.tobaccoProfit.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                      <div className="text-[10px] text-muted-foreground">Net profit</div>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
-
-          {today.topItems.length > 0 && (
-            <div className="mt-3 pt-3 border-t">
-              <p className="text-xs font-semibold text-muted-foreground mb-2">Top Selling Today</p>
-              <div className="flex flex-wrap gap-2">
-                {today.topItems.map((item, i) => (
-                  <Badge key={i} variant="secondary" className="text-xs">
-                    {item.name} × {item.qty}
-                  </Badge>
-                ))}
-              </div>
+              {today.topItems.length > 0 && (
+                <div className="mt-3 pt-3 border-t">
+                  <p className="text-xs font-semibold text-muted-foreground mb-2">Top Selling Today</p>
+                  <div className="flex flex-wrap gap-2">
+                    {today.topItems.map((item, i) => (
+                      <Badge key={i} variant="secondary" className="text-xs">
+                        {item.name} × {item.qty}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
-          </div>}
         </MobileCard>
 
         {/* Period Summary Cards */}
@@ -745,49 +743,52 @@ export default function ReportsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            {isLoading ? <DesktopTodaySkeleton /> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <div className="rounded-lg bg-background border p-3">
-                <p className="text-xs text-muted-foreground flex items-center gap-1"><Receipt className="h-3 w-3" /> Gross Sales</p>
-                <p className="text-xl font-bold text-primary">₱{today.gross.toFixed(2)}</p>
-                <p className="text-xs text-muted-foreground">{today.txCount} transaction{today.txCount !== 1 ? "s" : ""}</p>
-              </div>
-              <div className="rounded-lg bg-background border p-3">
-                <p className="text-xs text-muted-foreground flex items-center gap-1"><TrendingUp className="h-3 w-3" /> Net Profit (All)</p>
-                <p className="text-xl font-bold text-green-600">₱{today.profit.toFixed(2)}</p>
-                <p className="text-xs text-muted-foreground">{today.itemsSold} item{today.itemsSold !== 1 ? "s" : ""} sold</p>
-              </div>
-              <div className="rounded-lg bg-background border p-3">
-                <p className="text-xs text-muted-foreground flex items-center gap-1"><Wallet className="h-3 w-3" /> E-Wallet</p>
-                <p className="text-xl font-bold text-blue-600">₱{today.eGross.toFixed(2)}</p>
-                <p className="text-xs text-muted-foreground">Commission: ₱{today.eProfit.toFixed(2)}</p>
-              </div>
-              <div className="rounded-lg bg-background border p-3">
-                <p className="text-xs text-muted-foreground flex items-center gap-1"><CircleDollarSign className="h-3 w-3" /> Today's Net Profit</p>
-                <p className="text-xl font-bold text-orange-600">₱{(today.profit + today.eProfit).toFixed(2)}</p>
-                <p className="text-xs text-muted-foreground">Sales profit + E-Wallet comm.</p>
-              </div>
-              <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
-                <p className="text-xs text-muted-foreground flex items-center gap-1"><Cigarette className="h-3 w-3 text-amber-600" /> Tobacco (incl. in totals)</p>
-                <p className="text-xl font-bold text-amber-600">₱{today.tobaccoGross.toFixed(2)}</p>
-                <p className="text-xs text-green-600 font-medium">Net: ₱{today.tobaccoProfit.toFixed(2)}</p>
-              </div>
-            </div>
-            {today.topItems.length > 0 && (
-              <div className="mt-3">
-                <p className="text-xs font-semibold text-muted-foreground mb-2">Top Selling Today</p>
-                <div className="flex flex-wrap gap-2">
-                  {today.topItems.map((item, i) => (
-                    <Badge key={i} variant="secondary" className="text-xs">
-                      {item.name} × {item.qty}
-                    </Badge>
-                  ))}
+            {isLoading ? <DesktopTodaySkeleton /> : (
+              <div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                  <div className="rounded-lg bg-background border p-3">
+                    <p className="text-xs text-muted-foreground flex items-center gap-1"><Receipt className="h-3 w-3" /> Gross Sales</p>
+                    <p className="text-xl font-bold text-primary">₱{today.gross.toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground">{today.txCount} transaction{today.txCount !== 1 ? "s" : ""}</p>
+                  </div>
+                  <div className="rounded-lg bg-background border p-3">
+                    <p className="text-xs text-muted-foreground flex items-center gap-1"><TrendingUp className="h-3 w-3" /> Net Profit (All)</p>
+                    <p className="text-xl font-bold text-green-600">₱{today.profit.toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground">{today.itemsSold} item{today.itemsSold !== 1 ? "s" : ""} sold</p>
+                  </div>
+                  <div className="rounded-lg bg-background border p-3">
+                    <p className="text-xs text-muted-foreground flex items-center gap-1"><Wallet className="h-3 w-3" /> E-Wallet</p>
+                    <p className="text-xl font-bold text-blue-600">₱{today.eGross.toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground">Commission: ₱{today.eProfit.toFixed(2)}</p>
+                  </div>
+                  <div className="rounded-lg bg-background border p-3">
+                    <p className="text-xs text-muted-foreground flex items-center gap-1"><CircleDollarSign className="h-3 w-3" /> Today's Net Profit</p>
+                    <p className="text-xl font-bold text-orange-600">₱{(today.profit + today.eProfit).toFixed(2)}</p>
+                    <p className="text-xs text-muted-foreground">Sales profit + E-Wallet comm.</p>
+                  </div>
+                  <div className="rounded-lg bg-amber-50 border border-amber-200 p-3">
+                    <p className="text-xs text-muted-foreground flex items-center gap-1"><Cigarette className="h-3 w-3 text-amber-600" /> Tobacco (incl. in totals)</p>
+                    <p className="text-xl font-bold text-amber-600">₱{today.tobaccoGross.toFixed(2)}</p>
+                    <p className="text-xs text-green-600 font-medium">Net: ₱{today.tobaccoProfit.toFixed(2)}</p>
+                  </div>
                 </div>
+                {today.topItems.length > 0 && (
+                  <div className="mt-3">
+                    <p className="text-xs font-semibold text-muted-foreground mb-2">Top Selling Today</p>
+                    <div className="flex flex-wrap gap-2">
+                      {today.topItems.map((item, i) => (
+                        <Badge key={i} variant="secondary" className="text-xs">
+                          {item.name} × {item.qty}
+                        </Badge>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {today.txCount === 0 && (
+                  <p className="text-center text-sm text-muted-foreground py-4">No sales recorded today yet.</p>
+                )}
               </div>
             )}
-            {today.txCount === 0 && (
-              <p className="text-center text-sm text-muted-foreground py-4">No sales recorded today yet.</p>
-            )}
-            </div>}
           </CardContent>
         </Card>
 
