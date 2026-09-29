@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
     if (!relativePath.startsWith("/api/image/")) continue
 
     const filePart = relativePath.replace("/api/image/", "")
-    const filePath = path.join(getUploadDir(), ...filePart.split("/"))
+    const filePath = path.join(/*turbopackIgnore: true*/ getUploadDir(), ...filePart.split("/"))
 
     if (!existsSync(filePath)) {
       // File missing on disk — null the imageUrl so DefaultProductImage shows
