@@ -4,6 +4,96 @@ import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ShoppingCart, Clock, Ban, Loader2, Package, TrendingUp, ArrowUpDown } from "lucide-react"
+
+// ── Shimmer primitive ─────────────────────────────────────────────────────────
+function Shimmer({ className = "" }: { className?: string }) {
+  return (
+    <div className={`relative overflow-hidden rounded-lg bg-muted ${className}`}>
+      <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+    </div>
+  )
+}
+
+function SalesReportSkeleton() {
+  return (
+    <div className="space-y-3">
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 gap-2">
+        {[0, 1].map(i => (
+          <div key={i} className="rounded-xl border p-3 space-y-2">
+            <Shimmer className="h-3 w-20" />
+            <Shimmer className="h-6 w-28" />
+            <Shimmer className="h-3 w-16" />
+          </div>
+        ))}
+      </div>
+      {/* Transaction rows */}
+      {[0, 1, 2, 3, 4].map(i => (
+        <div key={i} className="rounded-xl border p-3 space-y-2">
+          <div className="flex items-center gap-3">
+            <Shimmer className="h-9 w-9 rounded-full shrink-0" />
+            <div className="flex-1 space-y-1.5">
+              <Shimmer className="h-3.5 w-24" />
+              <Shimmer className="h-3 w-32" />
+            </div>
+            <div className="space-y-1.5 items-end flex flex-col shrink-0">
+              <Shimmer className="h-4 w-16" />
+              <Shimmer className="h-3 w-12" />
+            </div>
+          </div>
+          <div className="space-y-1 pl-12">
+            <Shimmer className="h-3 w-full" />
+            <Shimmer className="h-3 w-3/4" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ProductBreakdownSkeleton() {
+  return (
+    <div className="space-y-3">
+      {/* Summary cards */}
+      <div className="grid grid-cols-3 gap-2">
+        {[0, 1, 2].map(i => (
+          <div key={i} className="rounded-xl border p-3 space-y-2 text-center">
+            <Shimmer className="h-3 w-14 mx-auto" />
+            <Shimmer className="h-5 w-10 mx-auto" />
+          </div>
+        ))}
+      </div>
+      {/* Sort bar */}
+      <div className="flex items-center gap-2">
+        <Shimmer className="h-3 w-12" />
+        <Shimmer className="h-6 w-10 rounded-full" />
+        <Shimmer className="h-6 w-16 rounded-full" />
+        <Shimmer className="h-6 w-12 rounded-full" />
+      </div>
+      {/* Product rows */}
+      {[0, 1, 2, 3].map(i => (
+        <div key={i} className="rounded-xl border p-3 space-y-2">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex items-center gap-2 flex-1">
+              <Shimmer className="h-3 w-4 shrink-0" />
+              <Shimmer className="h-3.5 w-32" />
+            </div>
+            <div className="space-y-1 items-end flex flex-col shrink-0">
+              <Shimmer className="h-4 w-20" />
+              <Shimmer className="h-3 w-16" />
+            </div>
+          </div>
+          <Shimmer className="h-1.5 w-full rounded-full" />
+          <div className="flex gap-3">
+            <Shimmer className="h-3 w-14" />
+            <Shimmer className="h-3 w-14" />
+            <Shimmer className="h-3 w-16" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel,
   AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
@@ -26,13 +116,7 @@ type SortKey = "qty" | "revenue" | "profit"
 export function ProductBreakdown({ sales, isLoading }: { sales: Sale[]; isLoading?: boolean }) {
   const [sort, setSort] = useState<SortKey>("qty")
 
-  if (isLoading) {
-    return (
-      <div className="space-y-3">
-        {[1, 2, 3].map(i => <div key={i} className="h-20 bg-muted rounded-xl animate-pulse" />)}
-      </div>
-    )
-  }
+  if (isLoading) return <ProductBreakdownSkeleton />
 
   const activeSales = sales.filter(s => s.status !== "voided")
 
@@ -189,13 +273,7 @@ export function SalesReport({ sales, isLoading, onRefresh, onVoid }: SalesReport
     }
   }
 
-  if (isLoading) {
-    return (
-      <div className="space-y-3">
-        {[1, 2, 3].map(i => <div key={i} className="h-20 bg-muted rounded-xl animate-pulse" />)}
-      </div>
-    )
-  }
+  if (isLoading) return <SalesReportSkeleton />
 
   if (sales.length === 0) {
     return (

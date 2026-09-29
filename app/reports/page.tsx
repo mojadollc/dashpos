@@ -36,6 +36,82 @@ const TobaccoReport = dynamic(
   { ssr: false, loading: () => <div className="h-40 w-full animate-pulse bg-muted/30 rounded-lg" /> }
 )
 import { MobileAppShell, MobileCard, MobileSectionHeader } from "@/components/mobile-app-shell"
+
+// ── Shimmer primitive ─────────────────────────────────────────────────────────
+function Shimmer({ className = "" }: { className?: string }) {
+  return (
+    <div className={`relative overflow-hidden rounded-lg bg-muted ${className}`}>
+      <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+    </div>
+  )
+}
+
+// Skeleton for the Today's Performance grid (mobile)
+function TodayCardSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {[0,1,2,3].map(i => (
+        <div key={i} className="bg-background rounded-xl p-3 border space-y-2">
+          <Shimmer className="h-3 w-20" />
+          <Shimmer className="h-5 w-28" />
+          <Shimmer className="h-3 w-16" />
+        </div>
+      ))}
+      <div className="bg-background rounded-xl p-3 border col-span-2 space-y-2">
+        <Shimmer className="h-3 w-32" />
+        <div className="flex gap-4">
+          <Shimmer className="h-4 w-20" />
+          <Shimmer className="h-4 w-20" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Skeleton for the period summary cards grid (mobile)
+function StatCardsSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {[0,1,2,3,4].map(i => (
+        <div key={i} className={`rounded-xl border p-3 space-y-2 ${i === 4 ? "col-span-2" : ""}`}>
+          <Shimmer className="h-3 w-24" />
+          <Shimmer className="h-5 w-28" />
+          <Shimmer className="h-3 w-20" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// Skeleton for desktop summary cards
+function DesktopStatCardsSkeleton() {
+  return (
+    <div className="mb-4 grid gap-2 md:grid-cols-2 lg:grid-cols-4">
+      {[0,1,2,3].map(i => (
+        <div key={i} className="rounded-xl border p-3 space-y-2">
+          <Shimmer className="h-3 w-28" />
+          <Shimmer className="h-6 w-32" />
+          <Shimmer className="h-3 w-24" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// Skeleton for desktop Today's Sales card
+function DesktopTodaySkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      {[0,1,2,3,4].map(i => (
+        <div key={i} className="rounded-lg border p-3 space-y-2">
+          <Shimmer className="h-3 w-20" />
+          <Shimmer className="h-7 w-28" />
+          <Shimmer className="h-3 w-16" />
+        </div>
+      ))}
+    </div>
+  )
+}
 import { useAuth } from "@/hooks/use-auth"
 import { useSubscription } from "@/hooks/use-subscription"
 import { getStoreId } from "@/lib/store-id"
@@ -478,7 +554,7 @@ export default function ReportsPage() {
             </div>
           </div>
           
-          <div className="grid grid-cols-2 gap-3">
+          {isLoading ? <TodayCardSkeleton /> : <div className="grid grid-cols-2 gap-3">
             <div className="bg-background rounded-xl p-3 border">
               <div className="flex items-center gap-1 mb-1">
                 <Receipt className="h-3 w-3 text-muted-foreground" />
@@ -546,10 +622,11 @@ export default function ReportsPage() {
               </div>
             </div>
           )}
+          </div>}
         </MobileCard>
 
         {/* Period Summary Cards */}
-        <div className="grid grid-cols-2 gap-3">
+        {isLoading ? <StatCardsSkeleton /> : <div className="grid grid-cols-2 gap-3">
           <MobileCard className="p-3 bg-gradient-to-br from-green-50 to-emerald-50 border-green-200">
             <div className="flex items-center gap-1.5 mb-1.5">
               <div className="p-1.5 bg-green-500 rounded-md">
@@ -604,7 +681,7 @@ export default function ReportsPage() {
             <div className="text-[15px] font-bold text-blue-700 truncate">₱{stats.billsRevenue.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
             <div className="text-[11px] text-green-600 font-medium mt-0.5 truncate">Fee: ₱{stats.billsServiceFee.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </MobileCard>
-        </div>
+        </div>}
 
         {/* Profit Chart */}
         <div>
@@ -668,7 +745,7 @@ export default function ReportsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-3 pt-0">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {isLoading ? <DesktopTodaySkeleton /> : <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               <div className="rounded-lg bg-background border p-3">
                 <p className="text-xs text-muted-foreground flex items-center gap-1"><Receipt className="h-3 w-3" /> Gross Sales</p>
                 <p className="text-xl font-bold text-primary">₱{today.gross.toFixed(2)}</p>
@@ -710,11 +787,12 @@ export default function ReportsPage() {
             {today.txCount === 0 && (
               <p className="text-center text-sm text-muted-foreground py-4">No sales recorded today yet.</p>
             )}
+            </div>}
           </CardContent>
         </Card>
 
         {/* Summary Cards */}
-        <div className="mb-4 grid gap-2 md:grid-cols-2 lg:grid-cols-4">
+        {isLoading ? <DesktopStatCardsSkeleton /> : <div className="mb-4 grid gap-2 md:grid-cols-2 lg:grid-cols-4">
           <Card>
             <CardHeader className="p-3 pb-1">
               <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
@@ -759,7 +837,7 @@ export default function ReportsPage() {
               <p className="text-xs text-green-600 font-semibold">Commission: ₱{stats.ewalletProfit.toFixed(2)}</p>
             </CardContent>
           </Card>
-        </div>
+        </div>}
 
         {/* Profit Chart */}
         <Card className="mb-4">
