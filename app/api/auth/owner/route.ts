@@ -18,8 +18,6 @@ export async function POST(req: NextRequest) {
     if (!sub) return NextResponse.json({ error: "Store ID or email not found. Please check and try again." }, { status: 404 })
 
     if (sub.status === "pending") return NextResponse.json({ error: "Your payment is still being processed. Please wait a few minutes and try again." }, { status: 403 })
-    if (sub.status !== "active") return NextResponse.json({ error: `Your subscription is ${sub.status}. Please renew or contact support.` }, { status: 403 })
-    if (sub.endDate && sub.endDate < new Date()) return NextResponse.json({ error: "Your subscription has expired. Please renew to continue." }, { status: 403 })
 
     const owner = await prisma.storeUser.findFirst({
       where: { externalId: sub.externalId, role: "owner", pin: pin.trim(), isActive: true },
