@@ -326,46 +326,45 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
   const handlePrintReceipt = async () => {
     const snap = saleSnapshot!
     let storeName = "My Store", storeAddress = "", storePhone = ""
-    // Use pre-fetched settings (already loaded when dialog opened)
     if (storeSettingsRef.current) {
       storeName = storeSettingsRef.current.name || storeName
       storeAddress = storeSettingsRef.current.address || ""
       storePhone = storeSettingsRef.current.phone || ""
     }
-    const date = new Date().toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })
+
+    const now = new Date()
+    const pad = (n: number) => String(n).padStart(2, "0")
+    const dateStr = `${String(now.getFullYear()).slice(2)}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`
+    const orderId = `#${Math.floor(1000 + Math.random() * 9000)}`
+    const cashierName = "Cashier"
 
     const itemRows = snap.cart.map(item => {
       let displayName = item.name
       if (item.selectedVariants) displayName += ` (${Object.values(item.selectedVariants).join(", ")})`
-      const name = displayName.length > 20 ? displayName.substring(0, 19) + "." : displayName
-      return `<tr>
-        <td class="item-name">${name}</td>
-        <td class="item-qty">${item.quantity}</td>
-        <td class="item-total">&#8369;${item.subtotal.toFixed(2)}</td>
-      </tr>
-      <tr><td class="item-price" colspan="3">  @ &#8369;${item.price.toFixed(2)} each</td></tr>`
+      return `<tr class="item-row">
+        <td class="item-desc">${item.quantity} x ${displayName}</td>
+        <td class="item-amt">&#8369;${item.subtotal.toFixed(2)}</td>
+      </tr>`
     }).join("")
 
-    const win = window.open("", "_blank", "width=300,height=600")
+    const subtotal = snap.total
+    const payLabel = snap.paymentMethod === "utang"
+      ? "Utang (Balance)"
+      : snap.paymentMethod.toUpperCase()
+
+    const win = window.open("", "_blank", "width=340,height=700")
     if (!win) return
     win.document.write(`<!DOCTYPE html>
 <html><head>
 <meta charset="UTF-8">
 <title>Receipt</title>
 <style>
-  @page {
-    size: 58mm auto;
-    margin: 0;
-  }
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-  }
+  @page { size: 80mm auto; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
-    width: 58mm;
+    width: 80mm;
     margin: 0 auto;
-    padding: 2mm 2mm 4mm 2mm;
+    padding: 4mm 4mm 6mm 4mm;
     font-family: 'Courier New', Courier, monospace;
     font-size: 9pt;
     color: #000;
@@ -373,11 +372,8 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .center { text-align: center; }
-  .right  { text-align: right; }
-  .bold   { font-weight: bold; }
   .store-name {
-    font-size: 11pt;
+    font-size: 13pt;
     font-weight: bold;
     text-align: center;
     text-transform: uppercase;
@@ -385,115 +381,98 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
     margin-bottom: 1mm;
   }
   .store-info {
-    font-size: 7.5pt;
+    font-size: 8pt;
     text-align: center;
-    margin: 0.5mm 0;
+    margin: 0.8mm 0;
   }
   .divider {
     border: none;
     border-top: 1px dashed #000;
-    margin: 1.5mm 0;
+    margin: 2mm 0;
     width: 100%;
   }
-  .meta {
-    font-size: 7.5pt;
-    margin: 0.5mm 0;
-  }
-  table {
+  .meta-table {
     width: 100%;
     border-collapse: collapse;
+    margin: 1mm 0;
   }
-  .item-name {
+  .meta-table td {
     font-size: 8.5pt;
-    width: 48%;
-    padding: 0.5mm 0 0 0;
-    word-break: break-word;
+    padding: 0.6mm 0;
+    vertical-align: top;
   }
-  .item-qty {
-    font-size: 8.5pt;
-    width: 12%;
-    text-align: center;
-    padding: 0.5mm 0 0 0;
+  .meta-label { color: #555; width: 38%; }
+  .meta-value { font-weight: bold; }
+  table.items {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1mm 0;
   }
-  .item-total {
-    font-size: 8.5pt;
-    width: 40%;
-    text-align: right;
-    padding: 0.5mm 0 0 0;
+  .item-row td { padding: 1mm 0; font-size: 9pt; vertical-align: top; }
+  .item-desc { width: 65%; word-break: break-word; }
+  .item-amt  { width: 35%; text-align: right; }
+  table.totals {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1mm 0;
   }
-  .item-price {
-    font-size: 7.5pt;
-    color: #444;
-    padding-bottom: 0.5mm;
-  }
-  .summary-row td {
-    font-size: 8.5pt;
-    padding: 0.4mm 0;
-  }
-  .summary-row td:last-child {
-    text-align: right;
-  }
-  .total-row td {
-    font-size: 10pt;
+  .totals td { font-size: 9pt; padding: 0.7mm 0; }
+  .totals td:last-child { text-align: right; }
+  .totals .lbl { color: #333; }
+  .total-final td {
+    font-size: 11pt;
     font-weight: bold;
-    padding: 1mm 0;
+    padding: 1.5mm 0 0.5mm;
     border-top: 1px solid #000;
   }
-  .total-row td:last-child {
-    text-align: right;
-  }
-  .change-row td {
-    font-size: 9.5pt;
-    font-weight: bold;
-    padding: 0.5mm 0;
-  }
-  .change-row td:last-child {
-    text-align: right;
-  }
+  .total-final td:last-child { text-align: right; }
+  .payment-row td { font-size: 9pt; padding: 0.7mm 0; }
+  .payment-row td:last-child { text-align: right; }
   .footer {
     text-align: center;
-    margin-top: 2mm;
+    margin-top: 3mm;
     font-size: 8pt;
   }
-  .footer-thanks {
-    font-size: 9.5pt;
-    font-weight: bold;
-    margin: 1.5mm 0 1mm;
+  .footer-note {
+    font-size: 8pt;
+    font-style: italic;
+    margin: 1mm 0;
   }
-  .powered {
-    font-size: 7pt;
-    margin-top: 2mm;
-  }
-  @media print {
-    html, body { width: 58mm; }
-  }
+  .powered { font-size: 7pt; margin-top: 2mm; color: #666; }
+  @media print { html, body { width: 80mm; } }
 </style>
 </head><body>
   <div class="store-name">${storeName}</div>
   ${storeAddress ? `<div class="store-info">${storeAddress}</div>` : ""}
-  ${storePhone ? `<div class="store-info">Tel: ${storePhone}</div>` : ""}
+  ${storePhone ? `<div class="store-info">${storePhone}</div>` : ""}
   <hr class="divider">
-  <div class="meta center">${date}</div>
-  <div class="meta center">Payment: ${snap.paymentMethod.toUpperCase()}</div>
+  <table class="meta-table">
+    <tr><td class="meta-label">Order ID</td><td class="meta-value">${orderId}</td></tr>
+    <tr><td class="meta-label">Cashier</td><td class="meta-value">${cashierName}</td></tr>
+    <tr><td class="meta-label">Date</td><td class="meta-value">${dateStr}</td></tr>
+  </table>
   <hr class="divider">
-  <table>
+  <table class="items">
     <tbody>${itemRows}</tbody>
   </table>
   <hr class="divider">
-  <table>
-    <tr class="summary-row"><td>Subtotal</td><td>&#8369;${snap.total.toFixed(2)}</td></tr>
+  <table class="totals">
+    <tr><td class="lbl">Subtotal</td><td>&#8369;${subtotal.toFixed(2)}</td></tr>
     ${snap.paymentMethod !== "utang"
-      ? `<tr class="summary-row"><td>Amount Paid</td><td>&#8369;${Number.parseFloat(amountReceived || "0").toFixed(2)}</td></tr>
-         <tr class="change-row"><td>Change</td><td>&#8369;${snap.change.toFixed(2)}</td></tr>`
-      : `<tr class="change-row"><td>Balance (Utang)</td><td>&#8369;${snap.total.toFixed(2)}</td></tr>`
+      ? `<tr><td class="lbl">Amount Paid</td><td>&#8369;${Number.parseFloat(amountReceived || "0").toFixed(2)}</td></tr>
+         <tr><td class="lbl">Change</td><td>&#8369;${snap.change.toFixed(2)}</td></tr>`
+      : `<tr><td class="lbl">Balance (Utang)</td><td>&#8369;${subtotal.toFixed(2)}</td></tr>`
     }
-    <tr class="total-row"><td>TOTAL</td><td>&#8369;${snap.total.toFixed(2)}</td></tr>
+    <tr class="total-final"><td>Total Amount</td><td>&#8369;${subtotal.toFixed(2)}</td></tr>
   </table>
   <hr class="divider">
+  <table class="totals">
+    <tr class="payment-row"><td class="lbl">Payment Method</td><td>${payLabel}</td></tr>
+  </table>
   <div class="footer">
-    <div class="footer-thanks">Thank you! 😊</div>
-    <div>Please come again!</div>
+    <div class="footer-note">This is an electronic payment</div>
     <hr class="divider">
+    <div>Thank you for your purchase!</div>
     <div class="powered">Powered by Payroo POS</div>
   </div>
   <script>window.onload = function() { window.print(); }<\/script>
