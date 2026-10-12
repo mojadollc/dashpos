@@ -501,13 +501,21 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
               <div className="border-t pt-1 mt-1 flex justify-between font-bold">
                 <span>Total</span><span>₱{saleSnapshot.total.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-sm">
-                <span>Paid ({saleSnapshot.paymentMethod.toUpperCase()})</span>
-                <span>₱{Number.parseFloat(amountReceived).toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-sm font-semibold text-green-600">
-                <span>Change</span><span>₱{saleSnapshot.change.toFixed(2)}</span>
-              </div>
+              {saleSnapshot.paymentMethod !== "utang" ? (
+                <>
+                  <div className="flex justify-between text-sm">
+                    <span>Paid ({saleSnapshot.paymentMethod.toUpperCase()})</span>
+                    <span>₱{Number.parseFloat(amountReceived).toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm font-semibold text-green-600">
+                    <span>Change</span><span>₱{saleSnapshot.change.toFixed(2)}</span>
+                  </div>
+                </>
+              ) : (
+                <div className="flex justify-between text-sm font-semibold text-red-600">
+                  <span>Balance (Utang)</span><span>₱{saleSnapshot.total.toFixed(2)}</span>
+                </div>
+              )}
             </div>
           </div>
           <DialogFooter>
@@ -558,7 +566,7 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
                 type="button"
                 variant={paymentMethod === "cash" ? "default" : "outline"}
                 className={`flex-col h-auto py-3 ${paymentMethod !== "cash" ? "bg-transparent" : ""}`}
-                onClick={() => setPaymentMethod("cash")}
+                onClick={() => { setPaymentMethod("cash"); setUtangWarnings([]); setUtangChecked(false) }}}
               >
                 <Banknote className="h-5 w-5 mb-1" />
                 <span className="text-xs">Cash</span>
@@ -567,7 +575,7 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
                 type="button"
                 variant={paymentMethod === "gcash" ? "default" : "outline"}
                 className={`flex-col h-auto py-3 ${paymentMethod !== "gcash" ? "bg-transparent" : ""}`}
-                onClick={() => setPaymentMethod("gcash")}
+                onClick={() => { setPaymentMethod("gcash"); setUtangWarnings([]); setUtangChecked(false) }}}
               >
                 <Wallet className="h-5 w-5 mb-1" />
                 <span className="text-xs">GCash</span>
@@ -576,7 +584,7 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
                 type="button"
                 variant={paymentMethod === "maya" ? "default" : "outline"}
                 className={`flex-col h-auto py-3 ${paymentMethod !== "maya" ? "bg-transparent" : ""}`}
-                onClick={() => setPaymentMethod("maya")}
+                onClick={() => { setPaymentMethod("maya"); setUtangWarnings([]); setUtangChecked(false) }}}
               >
                 <CreditCard className="h-5 w-5 mb-1" />
                 <span className="text-xs">Maya</span>

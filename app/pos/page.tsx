@@ -184,7 +184,7 @@ export default function POSPage() {
       link.href = p.imageUrl
       document.head.appendChild(link)
     })
-  }, [shuffledProducts.length > 0])
+  }, [shuffledProducts.length])
 
   // Load products via the product store (memory → IDB → API, deduplicated)
   // Subscribe to store updates so background sync refreshes the grid
@@ -330,7 +330,7 @@ export default function POSPage() {
   const effectivePrice = (product: PosProduct) =>
     product.onSale && product.salePrice ? product.salePrice : product.price
 
-  const addToCart = (product: PosProduct, selectedVariants?: Record<string, string>) => {
+  const addToCart = (product: PosProduct, selectedVariants?: Record<string, string>, qty: number = 1) => {
     // Use latest real-time stock from productsRef
     const liveProduct = productsRef.current.find(p => p.id === product.id) || product
     const price = effectivePrice(liveProduct)
@@ -361,7 +361,8 @@ export default function POSPage() {
       })
 
       if (existingItem) {
-        if (existingItem.quantity >= liveProduct.stock) {
+        const newQty = existingItem.quantity + qty
+        if (newQty > liveProduct.stock) {
           stockBlockedRef.current = true
           return prev
         }
@@ -370,11 +371,16 @@ export default function POSPage() {
             ? {
                 ...item,
                 stock: liveProduct.stock,
-                quantity: item.quantity + 1,
-                subtotal: (item.quantity + 1) * price,
+                quantity: newQty,
+                subtotal: newQty * price,
               }
             : item,
         )
+      }
+
+      if (qty > liveProduct.stock) {
+        stockBlockedRef.current = true
+        return prev
       }
 
       const lineId = getCartLineId(liveProduct.id!, selectedVariants)
@@ -383,8 +389,8 @@ export default function POSPage() {
         {
           ...liveProduct,
           price,
-          quantity: 1,
-          subtotal: price,
+          quantity: qty,
+          subtotal: qty * price,
           selectedVariants: selectedVariants || undefined,
           cartLineId: lineId,
         },
@@ -590,7 +596,7 @@ export default function POSPage() {
                               e.preventDefault();
                               (document.activeElement as HTMLElement)?.blur()
                               const addQty = dropdownQty[p.id!] ?? 1
-                              for (let i = 0; i < addQty; i++) addToCart(p)
+                              addToCart(p, undefined, addQty)
                               setDropdownQty(prev => { const n = { ...prev }; delete n[p.id!]; return n })
                             }}
                           >
@@ -650,7 +656,7 @@ export default function POSPage() {
                           const first = searchSuggestions[0]
                           if (first.stock > 0) {
                             const addQty = dropdownQty[first.id!] ?? 1
-                            for (let i = 0; i < addQty; i++) addToCart(first)
+                            addToCart(first, undefined, addQty)
                             setDropdownQty(prev => { const n = { ...prev }; delete n[first.id!]; return n })
                           }
                           setBarcodeInput("")
@@ -699,7 +705,7 @@ export default function POSPage() {
                                           e.preventDefault();
                                           (document.activeElement as HTMLElement)?.blur()
                                           const addQty = dropdownQty[p.id!] ?? 1
-                                          for (let i = 0; i < addQty; i++) addToCart(p)
+                                          addToCart(p, undefined, addQty)
                                           setDropdownQty(prev => { const n = { ...prev }; delete n[p.id!]; return n })
                                           setBarcodeInput("")
                                           setSearchSuggestions([])
@@ -853,7 +859,7 @@ export default function POSPage() {
                                   +
                                 </Button>
                               </div>
-                              <div className="ml-auto font-semibold text-sm">₱{((liveQuantities[item.id!] ?? item.quantity) * item.price).toFixed(2)}</div>
+                              <div className="ml-auto font-semibold text-sm">₱{((liveQuantities[item.cartLineId || item.id!] ?? item.quantity) * item.price).toFixed(2)}</div>
                             </div>
                           </div>
                         ))}
@@ -968,7 +974,7 @@ export default function POSPage() {
                         <p className="text-[12px] text-muted-foreground mt-0.5">₱{item.price.toFixed(2)} each</p>
                       </div>
                       <div className="flex items-center gap-1.5 flex-shrink-0">
-                        <span className="text-[14px] font-bold text-emerald-700">₱{((liveQuantities[item.id!] ?? item.quantity) * item.price).toFixed(2)}</span>
+                        <span className="text-[14px] font-bold text-emerald-700">₱{((liveQuantities[item.cartLineId || item.id!] ?? item.quantity) * item.price).toFixed(2)}</span>
                         <button className="h-7 w-7 rounded-full bg-red-50 flex items-center justify-center active:scale-90 transition-transform" onClick={() => removeFromCart(item.cartLineId || item.id!)}>
                           <X className="h-3.5 w-3.5 text-red-500" />
                         </button>
