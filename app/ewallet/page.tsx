@@ -365,8 +365,8 @@ export default function EWalletPage() {
       const d = new Date(t.createdAt as any)
       return d >= todayStart && d <= todayEnd
     })
-    const totalProfit = transactions.reduce((sum, t) => sum + Math.abs(t.profit || 0), 0)
-    const todayProfit = todayTransactions.reduce((sum, t) => sum + Math.abs(t.profit || 0), 0)
+    const totalProfit = transactions.reduce((sum, t) => sum + (t.commission || 0), 0)
+    const todayProfit = todayTransactions.reduce((sum, t) => sum + (t.commission || 0), 0)
     const grossCashin = transactions.filter(t => t.type === "cashin").reduce((sum, t) => sum + t.amount, 0)
     const grossCashout = transactions.filter(t => t.type === "cashout").reduce((sum, t) => sum + t.amount, 0)
     const grossLoad = transactions.filter(t => t.type === "load").reduce((sum, t) => sum + t.amount, 0)
