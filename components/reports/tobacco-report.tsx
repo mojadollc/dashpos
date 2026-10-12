@@ -17,11 +17,19 @@ interface CostRow extends TobaccoRow {
   cost: number
 }
 
+interface DailyRow {
+  date: string
+  gross: number
+  net: number
+  qtySold: number
+}
+
 interface TobaccoData {
   grossIncome: TobaccoRow[]
   netIncome: TobaccoRow[]
   quantitiesSold: TobaccoRow[]
   costCapital: CostRow[]
+  daily: DailyRow[]
   totals: { gross: number; net: number; qtySold: number; stockValue: number }
   today: { gross: number; net: number; qtySold: number }
 }
@@ -216,12 +224,46 @@ export function TobaccoReport({ dateRange, isLoading: parentLoading }: Props) {
       </div>
 
       <Tabs defaultValue="gross">
-        <TabsList className="w-full grid grid-cols-4 h-9">
-          <TabsTrigger value="gross" className="text-[11px]">Gross</TabsTrigger>
-          <TabsTrigger value="net" className="text-[11px]">Net</TabsTrigger>
-          <TabsTrigger value="qty" className="text-[11px]">Quantities</TabsTrigger>
+        <TabsList className="w-full grid grid-cols-5 h-9">
+          <TabsTrigger value="daily"   className="text-[11px]">Daily</TabsTrigger>
+          <TabsTrigger value="gross"   className="text-[11px]">Gross</TabsTrigger>
+          <TabsTrigger value="net"     className="text-[11px]">Net</TabsTrigger>
+          <TabsTrigger value="qty"     className="text-[11px]">Qty</TabsTrigger>
           <TabsTrigger value="capital" className="text-[11px]">Capital</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="daily" className="mt-3">
+          <p className="text-xs text-muted-foreground mb-2">Daily tobacco sales grouped by PH date (resets at 12:00 AM Manila)</p>
+          {(data?.daily ?? []).length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-10">
+              <Cigarette className="h-8 w-8 text-muted-foreground/30 mb-2" />
+              <p className="text-sm text-muted-foreground">No tobacco sales in selected period</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-xs text-muted-foreground">
+                    <th className="text-left py-2 pr-3 font-medium">Date</th>
+                    <th className="text-right py-2 pr-3 font-medium">Gross</th>
+                    <th className="text-right py-2 pr-3 font-medium">Net Profit</th>
+                    <th className="text-right py-2 font-medium">Qty</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(data?.daily ?? []).map((r, i) => (
+                    <tr key={i} className="border-b last:border-0 hover:bg-muted/30 transition-colors">
+                      <td className="py-2 pr-3 font-medium text-[13px]">{r.date}</td>
+                      <td className="py-2 pr-3 text-right text-[13px] text-amber-600 font-semibold">₱{fmt(r.gross)}</td>
+                      <td className="py-2 pr-3 text-right text-[13px] text-green-600 font-semibold">₱{fmt(r.net)}</td>
+                      <td className="py-2 text-right text-[13px]">{r.qtySold.toLocaleString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </TabsContent>
 
         <TabsContent value="gross" className="mt-3">
           <p className="text-xs text-muted-foreground mb-2">Gross income per tobacco product</p>

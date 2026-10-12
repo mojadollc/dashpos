@@ -81,7 +81,7 @@ export function ProfitChart({ sales, ewalletTransactions, isLoading, tobaccoProd
 
       const saleProfit = sale.profit
       const tobaccoProfit = sale.items
-        .filter(i => tobaccoProductIds.has(i.productId))
+        .filter(i => i.productId && tobaccoProductIds.has(i.productId))
         .reduce((s, i) => s + (i.price - i.cost) * i.quantity, 0)
 
       entry.sales   += saleProfit

@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
       dateFilter.createdAt = { gte: fromUTC, lte: toUTC }
     }
 
-    // 2. Get sale items for tobacco products within date range
+    // 2. Get sale items for tobacco products within date range — include sale.createdAt for daily grouping
     const saleItems = await prisma.saleItem.findMany({
       where: {
         productId: { in: tobaccoIds },
@@ -60,6 +60,7 @@ export async function GET(req: NextRequest) {
         price: true,
         cost: true,
         subtotal: true,
+        sale: { select: { createdAt: true } },
       },
     })
 
@@ -97,6 +98,20 @@ export async function GET(req: NextRequest) {
       entry.netIncome += (item.price - item.cost) * item.quantity
     }
 
+    // 4. Build daily breakdown grouped by PH date
+    const dailyMap = new Map<string, { date: string; gross: number; net: number; qtySold: number }>()
+    for (const item of saleItems) {
+      if (!item.productId || !item.sale?.createdAt) continue
+      // Group by PH date (UTC+8)
+      const phDate = new Date(item.sale.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Manila" })
+      const ex = dailyMap.get(phDate) ?? { date: phDate, gross: 0, net: 0, qtySold: 0 }
+      ex.gross   += item.subtotal
+      ex.net     += (item.price - item.cost) * item.quantity
+      ex.qtySold += item.quantity
+      dailyMap.set(phDate, ex)
+    }
+    const daily = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date))
+
     const rows = Array.from(productMap.values()).sort((a, b) => b.grossIncome - a.grossIncome)
 
     const totals = rows.reduce(
@@ -131,10 +146,11 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       data: {
-        grossIncome: rows.map(r => ({ productId: r.productId, productName: r.productName, category: r.category, value: r.grossIncome })),
-        netIncome: rows.map(r => ({ productId: r.productId, productName: r.productName, category: r.category, value: r.netIncome })),
-        quantitiesSold: rows.map(r => ({ productId: r.productId, productName: r.productName, category: r.category, value: r.qtySold })),
-        costCapital: rows.map(r => ({ productId: r.productId, productName: r.productName, category: r.category, stock: r.currentStock, cost: r.cost, value: r.currentStock * r.cost })),
+        grossIncome:     rows.map(r => ({ productId: r.productId, productName: r.productName, category: r.category, value: r.grossIncome })),
+        netIncome:       rows.map(r => ({ productId: r.productId, productName: r.productName, category: r.category, value: r.netIncome })),
+        quantitiesSold:  rows.map(r => ({ productId: r.productId, productName: r.productName, category: r.category, value: r.qtySold })),
+        costCapital:     rows.map(r => ({ productId: r.productId, productName: r.productName, category: r.category, stock: r.currentStock, cost: r.cost, value: r.currentStock * r.cost })),
+        daily,
         totals,
         today: todayTotals,
       },
