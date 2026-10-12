@@ -437,29 +437,78 @@ export default function EWalletPage() {
           )}
         </div>
 
-        {/* Action buttons — floating card over hero */}
-        <div className="mx-4 -mt-5 bg-white rounded-3xl shadow-xl border border-border/10 px-5 pt-5 pb-4 mb-4">
-          <div className="grid grid-cols-4 gap-3">
-            {[
-              { label: "Cash In/Out", icon: <ArrowDownToLine className="h-6 w-6 text-white" />, bg: "bg-blue-600", shadow: "shadow-blue-500/30", onClick: () => setActiveSheet("cashin"), disabled: false, soon: false },
-              { label: "Send",        icon: <Send className="h-6 w-6 text-white" />,            bg: "bg-slate-300", shadow: "",                   onClick: undefined,                          disabled: true,  soon: true  },
-              { label: "E-Load",      icon: <Zap className="h-6 w-6 text-white" />,             bg: "bg-violet-600", shadow: "shadow-violet-500/30", onClick: () => router.push("/ewallet/load"), disabled: !canUseELoad, soon: false },
-              { label: "Settings",    icon: <Settings className="h-6 w-6 text-slate-500" />,   bg: "bg-slate-100", shadow: "",                   onClick: () => setShowSettings(true),        disabled: false, soon: false },
-            ].map(btn => (
-              <button
-                key={btn.label}
-                onClick={btn.disabled ? undefined : btn.onClick}
-                disabled={btn.disabled}
-                className={`flex flex-col items-center gap-2 transition-transform ${btn.disabled ? "opacity-50 cursor-not-allowed" : "active:scale-90"}`}
-              >
-                <div className={`w-14 h-14 rounded-2xl ${btn.bg} flex items-center justify-center shadow-lg ${btn.shadow}`}>
-                  {btn.icon}
-                </div>
-                <span className="text-[11px] font-bold text-foreground text-center leading-tight">{btn.label}</span>
-                {btn.soon && <span className="text-[9px] font-bold text-rose-400 -mt-1">Coming Soon</span>}
-              </button>
-            ))}
+        {/* Service cards */}
+        <div className="mx-4 -mt-5 mb-4 grid grid-cols-2 gap-3">
+          {/* Cash In/Out */}
+          <button
+            onClick={() => setActiveSheet("cashin")}
+            className="relative overflow-hidden rounded-3xl p-4 text-left active:scale-[0.97] transition-transform shadow-lg"
+            style={{ background: "linear-gradient(135deg, #1565c0 0%, #1976d2 100%)", boxShadow: "0 8px 24px rgba(21,101,192,0.35)" }}
+          >
+            <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center mb-3">
+              <ArrowDownToLine className="h-5 w-5 text-white" />
+            </div>
+            <p className="text-white font-black text-[15px] leading-tight">Cash In / Out</p>
+            <p className="text-white/60 text-[11px] font-medium mt-0.5">GCash · Maya</p>
+            <div className="absolute -right-3 -bottom-3 w-16 h-16 rounded-full bg-white/10" />
+          </button>
+
+          {/* Send — Coming Soon */}
+          <div
+            className="relative overflow-hidden rounded-3xl p-4 text-left opacity-60"
+            style={{ background: "linear-gradient(135deg, #64748b 0%, #94a3b8 100%)", boxShadow: "0 8px 24px rgba(100,116,139,0.20)" }}
+          >
+            <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center mb-3">
+              <Send className="h-5 w-5 text-white" />
+            </div>
+            <p className="text-white font-black text-[15px] leading-tight">Send Payout</p>
+            <p className="text-white/60 text-[11px] font-medium mt-0.5">Xendit · Banks</p>
+            <span className="absolute top-3 right-3 bg-rose-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full">SOON</span>
+            <div className="absolute -right-3 -bottom-3 w-16 h-16 rounded-full bg-white/10" />
           </div>
+
+          {/* E-Load */}
+          {canUseELoad ? (
+            <button
+              onClick={() => router.push("/ewallet/load")}
+              className="relative overflow-hidden rounded-3xl p-4 text-left active:scale-[0.97] transition-transform shadow-lg"
+              style={{ background: "linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%)", boxShadow: "0 8px 24px rgba(91,33,182,0.35)" }}
+            >
+              <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center mb-3">
+                <Zap className="h-5 w-5 text-white" />
+              </div>
+              <p className="text-white font-black text-[15px] leading-tight">E-Load</p>
+              <p className="text-white/60 text-[11px] font-medium mt-0.5">
+                {gbitsBalance != null ? `₱${gbitsBalance.toLocaleString("en-PH", { minimumFractionDigits: 2 })} bal.` : "All Networks"}
+              </p>
+              <div className="absolute top-2.5 right-2.5 bg-white/25 rounded-full px-1.5 py-0.5 text-[9px] font-black text-white tracking-wide">LIVE</div>
+              <div className="absolute -right-3 -bottom-3 w-16 h-16 rounded-full bg-white/10" />
+            </button>
+          ) : (
+            <div
+              className="relative overflow-hidden rounded-3xl p-4 opacity-40"
+              style={{ background: "linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%)" }}
+            >
+              <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center mb-3">
+                <Zap className="h-5 w-5 text-white" />
+              </div>
+              <p className="text-white font-black text-[15px]">E-Load</p>
+              <p className="text-white/60 text-[11px] mt-0.5">Not available</p>
+            </div>
+          )}
+
+          {/* Settings */}
+          <button
+            onClick={() => setShowSettings(true)}
+            className="relative overflow-hidden rounded-3xl p-4 text-left active:scale-[0.97] transition-transform bg-white shadow-sm border border-border/20"
+          >
+            <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center mb-3">
+              <Settings className="h-5 w-5 text-slate-500" />
+            </div>
+            <p className="text-foreground font-black text-[15px] leading-tight">Settings</p>
+            <p className="text-muted-foreground text-[11px] font-medium mt-0.5">Commission rates</p>
+            <div className="absolute -right-3 -bottom-3 w-16 h-16 rounded-full bg-slate-50" />
+          </button>
         </div>
 
         {/* Period selector — pill tabs style */}
