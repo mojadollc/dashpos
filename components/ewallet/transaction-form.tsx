@@ -4,7 +4,6 @@ import type React from "react"
 import { cn } from "@/lib/utils"
 import { useState } from "react"
 import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -18,26 +17,18 @@ interface TransactionFormProps {
   defaultTab?: "cashin" | "cashout" | "load"
 }
 
+const generateRef = () => "MJD_000" + Math.random().toString().slice(2, 9)
+const emptyForm = () => ({ amount: "", charge: "", customerName: "", customerNumber: "", referenceNumber: generateRef() })
+
 export function TransactionForm({ commissionSettings, onSuccess, defaultTab }: TransactionFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [provider, setProvider] = useState<"gcash" | "maya">("gcash")
   const [activeTab, setActiveTab] = useState(defaultTab ?? "cashin")
   const { toast } = useToast()
 
-  const generateRef = () => "MJD_000" + Math.random().toString().slice(2, 9)
-
-  const emptyForm = () => ({ amount: "", charge: "", customerName: "", customerNumber: "", referenceNumber: generateRef() })
   const [cashinForm, setCashinForm] = useState(emptyForm)
   const [cashoutForm, setCashoutForm] = useState(emptyForm)
   const [loadForm, setLoadForm] = useState(emptyForm)
-
-  const getCommissionRate = (_type: "cashin" | "cashout", _prov: "gcash" | "maya") => 0
-
-  const getCharge = (form: { amount: string; charge: string }, type: "cashin" | "cashout" | "load") => {
-    const manual = parseFloat(form.charge)
-    if (!isNaN(manual) && form.charge.trim() !== "") return manual
-    return 0
-  }
 
   const postTransaction = async (payload: object) => {
     const storeId = getStoreId()
@@ -65,7 +56,7 @@ export function TransactionForm({ commissionSettings, onSuccess, defaultTab }: T
     }
     setIsSubmitting(true)
     try {
-      const charge = getCharge(form, type)
+      const charge = parseFloat(form.charge) || 0
       const rate = amount > 0 ? charge / amount : 0
       await postTransaction({ type, provider, amount, commissionRate: rate, commission: charge, profit: charge, customerName: form.customerName.trim(), customerNumber: form.customerNumber.trim(), referenceNumber: form.referenceNumber.trim(), status: "completed" })
       toast({ title: "✅ Done!", description: `Commission earned: ₱${charge.toFixed(2)}` })
@@ -76,80 +67,14 @@ export function TransactionForm({ commissionSettings, onSuccess, defaultTab }: T
     } finally { setIsSubmitting(false) }
   }
 
-  const FormFields = ({ form, setForm, type }: { form: any; setForm: (f: any) => void; type: "cashin" | "cashout" | "load" }) => {
-    const charge = parseFloat(form.charge)
-    const finalCharge = !isNaN(charge) && form.charge.trim() !== "" ? charge : null
-    const tabColor = type === "cashin" ? "bg-blue-600" : type === "cashout" ? "bg-orange-500" : "bg-violet-600"
-    const chargeRequired = type !== "load"
-    const chargeValid = !chargeRequired || (form.charge.trim() !== "" && !isNaN(parseFloat(form.charge)))
+  const chargeValid = (form: { charge: string }, type: "cashin" | "cashout" | "load") =>
+    type === "load" || (form.charge.trim() !== "" && !isNaN(parseFloat(form.charge)))
 
-    return (
-      <div className="space-y-4 pt-4">
-        {/* Big amount input */}
-        <div className="bg-muted/40 rounded-2xl px-4 py-4">
-          <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2">Amount</p>
-          <div className="flex items-center gap-2">
-            <span className="text-3xl font-black text-muted-foreground">₱</span>
-            <input
-              type="number" step="0.01" min="0" placeholder="0.00"
-              value={form.amount}
-              onChange={e => setForm({ ...form, amount: e.target.value })}
-              className="flex-1 bg-transparent text-3xl font-black text-foreground focus:outline-none placeholder:text-muted-foreground/40 w-0"
-              required
-            />
-          </div>
-          {finalCharge !== null && finalCharge > 0 && (
-            <p className="text-[12px] font-semibold text-green-600 mt-2">Commission: ₱{finalCharge.toFixed(2)}</p>
-          )}
-        </div>
+  const tabColor = (type: "cashin" | "cashout" | "load") =>
+    type === "cashin" ? "bg-blue-600" : type === "cashout" ? "bg-orange-500" : "bg-violet-600"
 
-        {/* Charge fee — required for cashin/cashout */}
-        {chargeRequired && (
-        <div>
-          <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
-            Charge / Fee (₱) <span className="text-red-500">*</span>
-          </Label>
-          <Input
-            type="number" step="0.01" min="0" placeholder="Enter charge fee"
-            value={form.charge}
-            onChange={e => setForm({ ...form, charge: e.target.value })}
-            className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1"
-            required
-          />
-        </div>
-        )}
-
-        {/* Customer info */}
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Customer Name</Label>
-            <Input placeholder="Juan Dela Cruz" value={form.customerName}
-              onChange={e => setForm({ ...form, customerName: e.target.value })}
-              className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
-          </div>
-          <div>
-            <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Mobile No.</Label>
-            <Input placeholder="09XX XXX XXXX" value={form.customerNumber}
-              onChange={e => setForm({ ...form, customerNumber: e.target.value })}
-              className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
-          </div>
-        </div>
-
-        {/* Reference */}
-        <div>
-          <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Reference Number *</Label>
-          <Input placeholder="XXXXXXXXXX" value={form.referenceNumber}
-            onChange={e => setForm({ ...form, referenceNumber: e.target.value })}
-            className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" required />
-        </div>
-
-        <button type="submit" disabled={isSubmitting || !chargeValid}
-          className={`w-full h-12 rounded-2xl text-white font-black text-[15px] ${tabColor} disabled:opacity-50 shadow-lg transition-all active:scale-[0.98]`}>
-          {isSubmitting ? "Processing..." : type === "cashin" ? "Complete Cash-In" : type === "cashout" ? "Complete Cash-Out" : "Complete Load"}
-        </button>
-      </div>
-    )
-  }
+  const btnLabel = (type: "cashin" | "cashout" | "load") =>
+    isSubmitting ? "Processing..." : type === "cashin" ? "Complete Cash-In" : type === "cashout" ? "Complete Cash-Out" : "Complete Load"
 
   return (
     <div className="space-y-4">
@@ -182,19 +107,149 @@ export function TransactionForm({ commissionSettings, onSuccess, defaultTab }: T
           </TabsTrigger>
         </TabsList>
 
+        {/* ── Cash-In ── */}
         <TabsContent value="cashin">
           <form onSubmit={e => handleSubmit(e, "cashin")}>
-            <FormFields form={cashinForm} setForm={setCashinForm} type="cashin" />
+            <div className="space-y-4 pt-4">
+              <div className="bg-muted/40 rounded-2xl px-4 py-4">
+                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2">Amount</p>
+                <div className="flex items-center gap-2">
+                  <span className="text-3xl font-black text-muted-foreground">₱</span>
+                  <input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00"
+                    value={cashinForm.amount}
+                    onChange={e => setCashinForm(f => ({ ...f, amount: e.target.value }))}
+                    className="flex-1 bg-transparent text-3xl font-black text-foreground focus:outline-none placeholder:text-muted-foreground/40 w-0" />
+                </div>
+                {cashinForm.charge && !isNaN(parseFloat(cashinForm.charge)) && parseFloat(cashinForm.charge) > 0 && (
+                  <p className="text-[12px] font-semibold text-green-600 mt-2">Commission: ₱{parseFloat(cashinForm.charge).toFixed(2)}</p>
+                )}
+              </div>
+              <div>
+                <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Charge / Fee (₱) <span className="text-red-500">*</span></Label>
+                <Input type="number" inputMode="decimal" step="0.01" min="0" placeholder="Enter charge fee"
+                  value={cashinForm.charge}
+                  onChange={e => setCashinForm(f => ({ ...f, charge: e.target.value }))}
+                  className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Customer Name</Label>
+                  <Input placeholder="Juan Dela Cruz" value={cashinForm.customerName}
+                    onChange={e => setCashinForm(f => ({ ...f, customerName: e.target.value }))}
+                    className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
+                </div>
+                <div>
+                  <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Mobile No.</Label>
+                  <Input placeholder="09XX XXX XXXX" value={cashinForm.customerNumber}
+                    onChange={e => setCashinForm(f => ({ ...f, customerNumber: e.target.value }))}
+                    className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
+                </div>
+              </div>
+              <div>
+                <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Reference Number *</Label>
+                <Input placeholder="XXXXXXXXXX" value={cashinForm.referenceNumber}
+                  onChange={e => setCashinForm(f => ({ ...f, referenceNumber: e.target.value }))}
+                  className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
+              </div>
+              <button type="submit" disabled={isSubmitting || !chargeValid(cashinForm, "cashin")}
+                className={`w-full h-12 rounded-2xl text-white font-black text-[15px] ${tabColor("cashin")} disabled:opacity-50 shadow-lg transition-all active:scale-[0.98]`}>
+                {btnLabel("cashin")}
+              </button>
+            </div>
           </form>
         </TabsContent>
+
+        {/* ── Cash-Out ── */}
         <TabsContent value="cashout">
           <form onSubmit={e => handleSubmit(e, "cashout")}>
-            <FormFields form={cashoutForm} setForm={setCashoutForm} type="cashout" />
+            <div className="space-y-4 pt-4">
+              <div className="bg-muted/40 rounded-2xl px-4 py-4">
+                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2">Amount</p>
+                <div className="flex items-center gap-2">
+                  <span className="text-3xl font-black text-muted-foreground">₱</span>
+                  <input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00"
+                    value={cashoutForm.amount}
+                    onChange={e => setCashoutForm(f => ({ ...f, amount: e.target.value }))}
+                    className="flex-1 bg-transparent text-3xl font-black text-foreground focus:outline-none placeholder:text-muted-foreground/40 w-0" />
+                </div>
+                {cashoutForm.charge && !isNaN(parseFloat(cashoutForm.charge)) && parseFloat(cashoutForm.charge) > 0 && (
+                  <p className="text-[12px] font-semibold text-green-600 mt-2">Commission: ₱{parseFloat(cashoutForm.charge).toFixed(2)}</p>
+                )}
+              </div>
+              <div>
+                <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Charge / Fee (₱) <span className="text-red-500">*</span></Label>
+                <Input type="number" inputMode="decimal" step="0.01" min="0" placeholder="Enter charge fee"
+                  value={cashoutForm.charge}
+                  onChange={e => setCashoutForm(f => ({ ...f, charge: e.target.value }))}
+                  className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Customer Name</Label>
+                  <Input placeholder="Juan Dela Cruz" value={cashoutForm.customerName}
+                    onChange={e => setCashoutForm(f => ({ ...f, customerName: e.target.value }))}
+                    className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
+                </div>
+                <div>
+                  <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Mobile No.</Label>
+                  <Input placeholder="09XX XXX XXXX" value={cashoutForm.customerNumber}
+                    onChange={e => setCashoutForm(f => ({ ...f, customerNumber: e.target.value }))}
+                    className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
+                </div>
+              </div>
+              <div>
+                <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Reference Number *</Label>
+                <Input placeholder="XXXXXXXXXX" value={cashoutForm.referenceNumber}
+                  onChange={e => setCashoutForm(f => ({ ...f, referenceNumber: e.target.value }))}
+                  className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
+              </div>
+              <button type="submit" disabled={isSubmitting || !chargeValid(cashoutForm, "cashout")}
+                className={`w-full h-12 rounded-2xl text-white font-black text-[15px] ${tabColor("cashout")} disabled:opacity-50 shadow-lg transition-all active:scale-[0.98]`}>
+                {btnLabel("cashout")}
+              </button>
+            </div>
           </form>
         </TabsContent>
+
+        {/* ── Load ── */}
         <TabsContent value="load">
           <form onSubmit={e => handleSubmit(e, "load")}>
-            <FormFields form={loadForm} setForm={setLoadForm} type="load" />
+            <div className="space-y-4 pt-4">
+              <div className="bg-muted/40 rounded-2xl px-4 py-4">
+                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2">Amount</p>
+                <div className="flex items-center gap-2">
+                  <span className="text-3xl font-black text-muted-foreground">₱</span>
+                  <input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00"
+                    value={loadForm.amount}
+                    onChange={e => setLoadForm(f => ({ ...f, amount: e.target.value }))}
+                    className="flex-1 bg-transparent text-3xl font-black text-foreground focus:outline-none placeholder:text-muted-foreground/40 w-0" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Customer Name</Label>
+                  <Input placeholder="Juan Dela Cruz" value={loadForm.customerName}
+                    onChange={e => setLoadForm(f => ({ ...f, customerName: e.target.value }))}
+                    className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
+                </div>
+                <div>
+                  <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Mobile No.</Label>
+                  <Input placeholder="09XX XXX XXXX" value={loadForm.customerNumber}
+                    onChange={e => setLoadForm(f => ({ ...f, customerNumber: e.target.value }))}
+                    className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
+                </div>
+              </div>
+              <div>
+                <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Reference Number *</Label>
+                <Input placeholder="XXXXXXXXXX" value={loadForm.referenceNumber}
+                  onChange={e => setLoadForm(f => ({ ...f, referenceNumber: e.target.value }))}
+                  className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" />
+              </div>
+              <button type="submit" disabled={isSubmitting}
+                className={`w-full h-12 rounded-2xl text-white font-black text-[15px] ${tabColor("load")} disabled:opacity-50 shadow-lg transition-all active:scale-[0.98]`}>
+                {btnLabel("load")}
+              </button>
+            </div>
           </form>
         </TabsContent>
       </Tabs>
