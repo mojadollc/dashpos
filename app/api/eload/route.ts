@@ -97,27 +97,32 @@ async function saveBalanceToDB(storeId: string, balance: number) {
 }
 
 async function fetchGbitsBalance(): Promise<number | null> {
-  try {
-    // Try known GBits balance endpoints
-    for (const path of [
-      `/wallet/balance/${GBITS_BUSINESS_ID}`,
-      `/account/balance`,
-      `/balance/${GBITS_BUSINESS_ID}`,
-      `/eload/balance/${GBITS_BUSINESS_ID}`,
-    ]) {
+  const paths = [
+    `/eload/balance/${GBITS_BUSINESS_ID}`,
+    `/wallet/balance/${GBITS_BUSINESS_ID}`,
+    `/account/balance`,
+    `/balance/${GBITS_BUSINESS_ID}`,
+  ]
+  for (const path of paths) {
+    try {
       const data = await gbitsGet(path)
-      if (data.errorCode === 0) {
-        const bal = data.content?.balance ?? data.content?.walletBalance ?? data.content?.remainingBalance ?? data.balance ?? null
-        if (bal != null) {
+      console.log(`[eload] balance probe ${path} →`, JSON.stringify(data))
+      // Accept errorCode 0 OR missing errorCode (some endpoints omit it)
+      if (data.errorCode === 0 || data.errorCode == null) {
+        const c = data.content ?? data
+        const bal =
+          c.balance ?? c.walletBalance ?? c.remainingBalance ??
+          c.currentBalance ?? c.availableBalance ?? data.balance ?? null
+        if (bal != null && !isNaN(Number(bal))) {
           console.log(`[eload] live balance from ${path}:`, bal)
           return Number(bal)
         }
       }
+    } catch (e) {
+      console.warn(`[eload] balance probe ${path} threw:`, e)
     }
-    return null
-  } catch {
-    return null
   }
+  return null
 }
 
 // SKU cache: avoid hitting Gbits on every page load
