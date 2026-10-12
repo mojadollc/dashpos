@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
       where.createdAt = { gte: startOfDayPH(toPHDateString(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000))) }
     }
     const items = await prisma.eWalletTransaction.findMany({ where, orderBy: { createdAt: "desc" }, take: 5000 })
-    return NextResponse.json({ data: items }, { headers: { "Cache-Control": "private, max-age=30, stale-while-revalidate=60" } })
+    return NextResponse.json({ data: items }, { headers: { "Cache-Control": "no-store" } })
   } catch (err: any) {
     console.error("[ewallet GET]", err.message)
     return NextResponse.json({ error: err.message, data: [] }, { status: 500 })
