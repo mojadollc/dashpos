@@ -22,20 +22,18 @@ export function EWalletReport({ transactions, isLoading }: EWalletReportProps) {
   }
 
   // Group transactions by PH date for the daily summary
-  const { totalGross, totalProfit, totalCommission, dailyGroups } = useMemo(() => {
-    let totalGross = 0, totalProfit = 0, totalCommission = 0
-    const dayMap = new Map<string, { gross: number; profit: number; commission: number; txns: EWalletTransaction[] }>()
+  const { totalGross, totalCommission, dailyGroups } = useMemo(() => {
+    let totalGross = 0, totalCommission = 0
+    const dayMap = new Map<string, { gross: number; commission: number; txns: EWalletTransaction[] }>()
 
     for (const t of transactions) {
       const phDate = toPHDateString(new Date(t.createdAt as any))
-      const ex = dayMap.get(phDate) ?? { gross: 0, profit: 0, commission: 0, txns: [] }
+      const ex = dayMap.get(phDate) ?? { gross: 0, commission: 0, txns: [] }
       ex.gross      += t.amount
-      ex.profit     += Math.abs(t.profit)
       ex.commission += t.commission
       ex.txns.push(t)
       dayMap.set(phDate, ex)
       totalGross      += t.amount
-      totalProfit     += Math.abs(t.profit)
       totalCommission += t.commission
     }
 
@@ -43,7 +41,7 @@ export function EWalletReport({ transactions, isLoading }: EWalletReportProps) {
     const dailyGroups = Array.from(dayMap.entries())
       .sort(([a], [b]) => b.localeCompare(a))
 
-    return { totalGross, totalProfit, totalCommission, dailyGroups }
+    return { totalGross, totalCommission, dailyGroups }
   }, [transactions])
 
   if (isLoading) {
@@ -66,7 +64,7 @@ export function EWalletReport({ transactions, isLoading }: EWalletReportProps) {
   return (
     <>
       {/* Period summary cards */}
-      <div className="grid grid-cols-3 gap-2 mb-4">
+      <div className="grid grid-cols-2 gap-2 mb-4">
         <div className="rounded-xl bg-blue-50 border border-blue-100 p-3">
           <p className="text-[11px] text-muted-foreground flex items-center gap-1">
             <ShoppingCart className="h-3 w-3" /> Gross Volume
@@ -78,18 +76,9 @@ export function EWalletReport({ transactions, isLoading }: EWalletReportProps) {
         </div>
         <div className="rounded-xl bg-green-50 border border-green-100 p-3">
           <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-            <TrendingUp className="h-3 w-3" /> Net Profit
+            <TrendingUp className="h-3 w-3" /> Commission Earned
           </p>
           <p className="text-[15px] font-bold text-green-700">
-            ₱{totalProfit.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </p>
-          <p className="text-[11px] text-muted-foreground">commission earned</p>
-        </div>
-        <div className="rounded-xl bg-purple-50 border border-purple-100 p-3">
-          <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-            <Wallet className="h-3 w-3" /> Commission
-          </p>
-          <p className="text-[15px] font-bold text-purple-700">
             ₱{totalCommission.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
           <p className="text-[11px] text-muted-foreground">{dailyGroups.length} day{dailyGroups.length !== 1 ? "s" : ""}</p>
@@ -105,7 +94,7 @@ export function EWalletReport({ transactions, isLoading }: EWalletReportProps) {
               <span className="text-[12px] font-bold text-muted-foreground">{date}</span>
               <div className="flex items-center gap-3 text-[11px]">
                 <span className="text-blue-600 font-semibold">₱{group.gross.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
-                <span className="text-green-600 font-semibold">+₱{group.profit.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
+                <span className="text-green-600 font-semibold">+₱{group.commission.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
                 <span className="text-muted-foreground">{group.txns.length} txn{group.txns.length !== 1 ? "s" : ""}</span>
               </div>
             </div>
@@ -135,7 +124,7 @@ export function EWalletReport({ transactions, isLoading }: EWalletReportProps) {
                       </div>
                       <div className="text-right shrink-0">
                         <div className="text-[15px] font-bold">₱{txn.amount.toFixed(2)}</div>
-                        <div className="text-[11px] font-medium text-green-600">+₱{Math.abs(txn.profit).toFixed(2)}</div>
+                        <div className="text-[11px] font-medium text-green-600">+₱{txn.commission.toFixed(2)}</div>
                       </div>
                     </div>
                     <div className="px-3 pb-2.5 space-y-0.5">
@@ -171,7 +160,7 @@ export function EWalletReport({ transactions, isLoading }: EWalletReportProps) {
       {/* Footer */}
       <div className="flex items-center justify-between pt-3 mt-3 border-t text-[12px] text-muted-foreground px-1">
         <span>{transactions.length} total txns · {dailyGroups.length} day{dailyGroups.length !== 1 ? "s" : ""}</span>
-        <span className="font-semibold text-green-600">Profit: ₱{totalProfit.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
+        <span className="font-semibold text-green-600">Commission: ₱{totalCommission.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span>
       </div>
     </>
   )

@@ -166,7 +166,8 @@ function exportSalesSummary(sales: Sale[], label: string) {
   const rows = sales.map(s => {
     const items = s.items ?? []
     const cog = items.reduce((sum, i) => sum + i.cost * i.quantity, 0)
-    const profit = items.reduce((sum, i) => sum + (i.price - i.cost) * i.quantity, 0)
+    // use stored sale.profit to match what is displayed on screen
+    const profit = s.profit
     const totalQty = items.reduce((sum, i) => sum + i.quantity, 0)
     return [
       s.id ?? "", fmtDate(s.createdAt), s.paymentMethod.toUpperCase(), s.status,
@@ -176,7 +177,7 @@ function exportSalesSummary(sales: Sale[], label: string) {
   // Summary footer
   const totalGross = sales.reduce((sum, s) => sum + s.total, 0)
   const totalCOG = sales.reduce((sum, s) => sum + (s.items ?? []).reduce((p, i) => p + i.cost * i.quantity, 0), 0)
-  const totalProfit = sales.reduce((sum, s) => sum + (s.items ?? []).reduce((p, i) => p + (i.price - i.cost) * i.quantity, 0), 0)
+  const totalProfit = sales.reduce((sum, s) => sum + s.profit, 0)
   rows.push(["", "", "", "TOTAL", "", "", totalGross.toFixed(2), totalCOG.toFixed(2), totalProfit.toFixed(2)])
   downloadCSV(buildCSV(headers, rows), `sales-summary_${label}.csv`)
 }
@@ -255,13 +256,13 @@ function exportEWallet(txns: EWalletTransaction[], label: string) {
     t.id ?? "", fmtDate(t.createdAt),
     t.type.toUpperCase(), t.provider.toUpperCase(),
     t.amount.toFixed(2), (t.commissionRate * 100).toFixed(2),
-    t.commission.toFixed(2), Math.abs(t.profit).toFixed(2),
+    t.commission.toFixed(2), t.commission.toFixed(2),
     t.customerName ?? "", t.customerNumber ?? "",
     t.referenceNumber, t.status,
   ])
   const totalAmt = txns.reduce((s, t) => s + t.amount, 0)
   const totalComm = txns.reduce((s, t) => s + t.commission, 0)
-  const totalProfit = txns.reduce((s, t) => s + Math.abs(t.profit), 0)
+  const totalProfit = txns.reduce((s, t) => s + t.commission, 0)
   rows.push(["", "", "", "TOTAL", totalAmt.toFixed(2), "", totalComm.toFixed(2), totalProfit.toFixed(2), "", "", "", ""])
   downloadCSV(buildCSV(headers, rows), `ewallet-transactions_${label}.csv`)
 }
@@ -415,11 +416,12 @@ export default function ReportsPage() {
     const salesGross = activeSales.reduce((sum, s) => sum + s.total, 0)
     const salesProfit = activeSales.reduce((sum, s) => sum + s.profit, 0)
     const ewalletGross = ewalletTransactions.reduce((sum, t) => sum + t.amount, 0)
-    const ewalletProfit = ewalletTransactions.reduce((sum, t) => sum + Math.abs(t.profit), 0)
+    const ewalletProfit = ewalletTransactions.reduce((sum, t) => sum + t.commission, 0)
     const billsRevenue = billPayments.reduce((sum, t) => sum + t.totalAmount, 0)
     const billsServiceFee = billPayments.reduce((sum, t) => sum + t.serviceFee, 0)
     return {
-      totalRevenue: salesGross + ewalletGross + billsRevenue,
+      // totalRevenue = store's actual earned revenue, not e-wallet pass-through volume
+      totalRevenue: salesGross + ewalletProfit + billsServiceFee,
       totalProfit: salesProfit + ewalletProfit + billsServiceFee,
       salesRevenue: salesGross, salesProfit,
       ewalletRevenue: ewalletGross, ewalletProfit,
@@ -438,7 +440,7 @@ export default function ReportsPage() {
     const txCount = activeTodaySales.length
     const itemsSold = activeTodaySales.reduce((sum, s) => sum + (s.items ?? []).reduce((n, i) => n + i.quantity, 0), 0)
     const eGross = todayEwallet.reduce((sum, t) => sum + t.amount, 0)
-    const eProfit = todayEwallet.reduce((sum, t) => sum + Math.abs(t.profit), 0)
+    const eProfit = todayEwallet.reduce((sum, t) => sum + t.commission, 0)
     const effectiveTobaccoIds = tobaccoIdsFromApi.size > 0 ? tobaccoIdsFromApi : tobaccoProductIds
     const tobaccoGross  = activeTodaySales.reduce((sum, s) => sum + (s.items ?? []).filter(i => effectiveTobaccoIds.has(i.productId)).reduce((p, i) => p + i.subtotal, 0), 0)
     const tobaccoProfit = activeTodaySales.reduce((sum, s) => sum + (s.items ?? []).filter(i => effectiveTobaccoIds.has(i.productId)).reduce((p, i) => p + (i.price - i.cost) * i.quantity, 0), 0)
@@ -755,7 +757,7 @@ export default function ReportsPage() {
                     <p className="text-xs text-muted-foreground">{today.txCount} transaction{today.txCount !== 1 ? "s" : ""}</p>
                   </div>
                   <div className="rounded-lg bg-background border p-3">
-                    <p className="text-xs text-muted-foreground flex items-center gap-1"><TrendingUp className="h-3 w-3" /> Net Profit (All)</p>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1"><TrendingUp className="h-3 w-3" /> Sales Net Profit</p>
                     <p className="text-xl font-bold text-green-600">₱{today.profit.toFixed(2)}</p>
                     <p className="text-xs text-muted-foreground">{today.itemsSold} item{today.itemsSold !== 1 ? "s" : ""} sold</p>
                   </div>

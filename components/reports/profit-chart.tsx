@@ -84,7 +84,8 @@ export function ProfitChart({ sales, ewalletTransactions, isLoading, tobaccoProd
         .filter(i => i.productId && tobaccoProductIds.has(i.productId))
         .reduce((s, i) => s + (i.price - i.cost) * i.quantity, 0)
 
-      entry.sales   += saleProfit
+      // sales = non-tobacco profit only so tobacco series is not double-counted
+      entry.sales   += saleProfit - tobaccoProfit
       entry.tobacco += tobaccoProfit
       entry.total   += saleProfit
       map.set(phDateStr, entry)
@@ -96,8 +97,9 @@ export function ProfitChart({ sales, ewalletTransactions, isLoading, tobaccoProd
       const date = new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "Asia/Manila" })
       const ts = new Date(phDateStr + "T00:00:00+08:00").getTime()
       const entry = map.get(phDateStr) || { date, ts, sales: 0, ewallet: 0, tobacco: 0, total: 0 }
-      entry.ewallet += Math.abs(t.profit)
-      entry.total   += Math.abs(t.profit)
+      // use t.commission (always positive earned amount) instead of Math.abs(profit)
+      entry.ewallet += t.commission
+      entry.total   += t.commission
       map.set(phDateStr, entry)
     }
 

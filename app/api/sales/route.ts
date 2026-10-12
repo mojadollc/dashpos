@@ -173,7 +173,7 @@ export async function PATCH(req: NextRequest) {
         await tx.$executeRaw`
           UPDATE daily_sales_summary SET
             "grossSales" = GREATEST(0, "grossSales" - ${sale.total}),
-            "netProfit"  = "netProfit" - ${sale.profit},
+            "netProfit"  = GREATEST(0, "netProfit" - ${sale.profit}),
             "txCount"    = GREATEST(0, "txCount" - 1),
             "itemsSold"  = GREATEST(0, "itemsSold" - ${itemsSoldCount}),
             "updatedAt"  = now()
