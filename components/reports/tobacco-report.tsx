@@ -37,7 +37,7 @@ let _cache: Record<string, TobaccoData> = {}
 
 function cacheKey(storeId: string, dateRange?: { from: Date; to: Date }): string {
   if (!dateRange) return storeId
-  return `${storeId}_${dateRange.from.toISOString()}_${dateRange.to.toISOString()}`
+  return `${storeId}_${dateRange.from.toISOString().substring(0, 10)}_${dateRange.to.toISOString().substring(0, 10)}`
 }
 
 function fmt(n: number) {
@@ -142,8 +142,8 @@ export function TobaccoReport({ dateRange, isLoading: parentLoading }: Props) {
     setFetching(true)
 
     const params = new URLSearchParams({ storeId })
-    if (dateRange?.from) params.set("from", dateRange.from.toISOString())
-    if (dateRange?.to) params.set("to", dateRange.to.toISOString())
+    if (dateRange?.from) params.set("from", dateRange.from.toISOString().substring(0, 10))
+    if (dateRange?.to)   params.set("to",   dateRange.to.toISOString().substring(0, 10))
 
     fetch(`/api/reports/tobacco?${params}`, { signal: controller.signal })
       .then(r => {

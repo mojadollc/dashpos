@@ -36,16 +36,16 @@ export async function GET(req: NextRequest) {
       })
     }
 
-    // Build date filter — accept both ISO strings and YYYY-MM-DD
+    // Build date filter — parse YYYY-MM-DD or ISO, clamp to full PH day (UTC+8)
     const dateFilter: Record<string, any> = {}
     if (from && to) {
-      const fromDate = new Date(from)
-      const toDate = new Date(to)
-      // Clamp to start/end of those days in PH time
-      fromDate.setUTCHours(0, 0, 0, 0)
-      toDate.setUTCHours(23, 59, 59, 999)
-      // Use the raw ISO values directly — they already carry timezone offset from the client
-      dateFilter.createdAt = { gte: new Date(from), lte: new Date(to) }
+      // Strip to date part only (handles both YYYY-MM-DD and ISO strings)
+      const fromDateStr = from.substring(0, 10)
+      const toDateStr   = to.substring(0, 10)
+      // PH is UTC+8 — start of day PH = previous day 16:00 UTC, end of day PH = that day 15:59:59 UTC
+      const fromUTC = new Date(`${fromDateStr}T00:00:00+08:00`)
+      const toUTC   = new Date(`${toDateStr}T23:59:59.999+08:00`)
+      dateFilter.createdAt = { gte: fromUTC, lte: toUTC }
     }
 
     // 2. Get sale items for tobacco products within date range
