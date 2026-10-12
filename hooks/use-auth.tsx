@@ -46,7 +46,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback((u: StoreUser) => {
     setUser(u)
+    // Always persist the latest updatedAt so PIN-change detection works
     localStorage.setItem(AUTH_KEY, JSON.stringify(u))
+    if (u.updatedAt) localStorage.setItem(AUTH_TS_KEY, String(new Date(u.updatedAt).getTime()))
   }, [])
 
   const logout = useCallback(() => {
@@ -56,14 +58,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Poll /api/auth/verify every 5 min and on visibilitychange.
-  // Only force-logout if the account is deactivated/deleted (valid: false).
-  // updatedAt comparison is intentionally removed — it caused spurious logouts
-  // on TWA/PWA when the DB record was touched by any admin action.
+  // Force re-login if the account is deactivated OR if updatedAt changed
+  // (which happens when PIN is changed) so stale sessions are invalidated.
   useEffect(() => {
     if (loading || !user?.id) return
 
     let cancelled = false
     let lastCheckedAt = 0
+
+    // Store the updatedAt we logged in with so we can detect PIN changes
+    const loginTs = user.updatedAt ? new Date(user.updatedAt).getTime() : 0
 
     const check = async (force = false) => {
       // Skip if checked recently (prevents rapid re-checks on visibilitychange)
@@ -71,10 +75,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const res = await fetch(`/api/auth/verify?id=${user.id}`, { cache: "no-store" })
         if (!res.ok || cancelled) return
-        const { valid } = await res.json()
+        const { valid, ts } = await res.json()
         if (cancelled) return
         lastCheckedAt = Date.now()
-        if (!valid) {
+        // Force re-login if account deactivated OR PIN/account was changed
+        if (!valid || (ts && loginTs && ts > loginTs)) {
           logout()
           router.replace("/login")
         }
