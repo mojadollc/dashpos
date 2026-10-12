@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { Plus, Pencil, Trash2, RefreshCw, Receipt, Upload, Image as ImageIcon, Loader2 } from "lucide-react"
+import { nowPHParts } from "@/lib/ph-time"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -21,7 +22,8 @@ interface Expense {
 
 export function ExpensesTab() {
   const { toast } = useToast()
-  const now = new Date()
+  const { year: nowYear, month: nowMonth } = nowPHParts()
+  const now = { getMonth: () => nowMonth - 1, getFullYear: () => nowYear }
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [loading, setLoading] = useState(false)
   const [dialog, setDialog] = useState(false)
@@ -47,7 +49,7 @@ export function ExpensesTab() {
 
   const filtered = expenses.filter(e => e.month === filterMonth && e.year === filterYear)
   const total = filtered.reduce((s, e) => s + e.amount, 0)
-  const years = Array.from(new Set(expenses.map(e => e.year).concat(now.getFullYear()))).sort((a, b) => b - a)
+  const years = Array.from(new Set(expenses.map(e => e.year).concat(nowYear))).sort((a, b) => b - a)
 
   const byCategory = new Map<string, number>()
   filtered.forEach(e => byCategory.set(e.category, (byCategory.get(e.category) || 0) + e.amount))
@@ -55,7 +57,7 @@ export function ExpensesTab() {
 
   const openNew = () => {
     setEditingId(null)
-    setForm({ title: "", amount: "", month: MONTHS[now.getMonth()], year: String(now.getFullYear()), category: "Miscellaneous", notes: "" })
+    setForm({ title: "", amount: "", month: MONTHS[nowMonth - 1], year: String(nowYear), category: "Miscellaneous", notes: "" })
     setReceiptPreview(null)
     setDialog(true)
   }

@@ -27,6 +27,7 @@ import { CommissionSettingsDialog } from "@/components/ewallet/commission-settin
 import { BottomSheet } from "@/components/ui/bottom-sheet"
 import { MobileAppShell, MobileCard, MobileSectionHeader } from "@/components/mobile-app-shell"
 import { getStoreId } from "@/lib/store-id"
+import { todayStartPH, todayEndPH, toPHDateString, startOfDayPH } from "@/lib/ph-time"
 import type { EWalletTransaction, CommissionSettings } from "@/lib/types"
 
 const ELOAD_STORE_ID = "8807" // kept for reference, no longer used as gate
@@ -217,12 +218,16 @@ const SendPayoutSheet = memo(function SendPayoutSheet({
 })
 
 function getPeriodRange(period: Period): { start?: Date; end?: Date; max?: number } {
-  const now = new Date()
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
+  const start = todayStartPH()
+  const end   = todayEndPH()
   if (period === "today") return { start, end }
-  if (period === "week") { start.setDate(start.getDate() - 6); return { start, end } }
-  if (period === "month") { start.setDate(1); return { start, end } }
+  if (period === "week")  { start.setUTCDate(start.getUTCDate() - 6); return { start, end } }
+  if (period === "month") {
+    // First day of current month in PH time
+    const phStr = toPHDateString()
+    const [y, m] = phStr.split("-").map(Number)
+    return { start: new Date(`${y}-${String(m).padStart(2,"0")}-01T00:00:00+08:00`), end }
+  }
   return { max: 50 }
 }
 
@@ -261,8 +266,8 @@ export default function EWalletPage() {
       if (!storeId) return
       const range = getPeriodRange(period)
       const params = new URLSearchParams({ storeId })
-      if (range.start) params.set("from", range.start.toISOString())
-      if (range.end) params.set("to", range.end.toISOString())
+      if (range.start) params.set("from", toPHDateString(range.start))
+      if (range.end)   params.set("to",   toPHDateString(range.end))
 
       const [txRes, csRes] = await Promise.all([
         fetch(`/api/ewallet-transactions?${params}`),
@@ -354,9 +359,8 @@ export default function EWalletPage() {
   }
 
   const calculateStats = () => {
-    const now = new Date()
-    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0)
-    const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999)
+    const todayStart = todayStartPH()
+    const todayEnd   = todayEndPH()
     const todayTransactions = transactions.filter(t => {
       const d = new Date(t.createdAt as any)
       return d >= todayStart && d <= todayEnd

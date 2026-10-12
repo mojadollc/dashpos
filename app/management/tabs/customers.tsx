@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { Plus, Pencil, Trash2, Search, Mail, Eye, Loader2, Bell, Calendar, ExternalLink } from "lucide-react"
+import { todayStartPH, toPHDateString } from "@/lib/ph-time"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -168,10 +169,10 @@ export function CustomersTab({ customers, plans, onRefresh }: Props) {
 
   const sendExpiryNotices = async () => {
     setNotifyingExpiry(true)
-    const today = new Date(); today.setHours(0, 0, 0, 0)
+    const today = todayStartPH()
     const sentKey = "expiry_notices_sent"
     const sentLog: Record<string, string> = JSON.parse(localStorage.getItem(sentKey) || "{}")
-    const todayStr = today.toISOString().split("T")[0]
+    const todayStr = toPHDateString()
     let sent = 0
     for (const c of customers) {
       if (!c.ownerEmail || c.status === "suspended" || c.status === "pending") continue
@@ -260,7 +261,7 @@ export function CustomersTab({ customers, plans, onRefresh }: Props) {
         {filtered.map(c => {
           const plan = plans.find(p => p.id === c.planId)
           const endDate = c.endDate ? new Date(c.endDate as any) : null
-          const today = new Date(); today.setHours(0, 0, 0, 0)
+          const today = todayStartPH()
           const daysLeft = endDate ? Math.ceil((endDate.getTime() - today.getTime()) / 86400000) : null
           return (
             <Card key={c.id}>
