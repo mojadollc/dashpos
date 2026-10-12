@@ -120,7 +120,7 @@ export function TransactionHistory({
               </div>
               <button
                 onClick={() => handleDelete(t.id!)}
-                className="opacity-0 group-hover:opacity-100 ml-1 p-1.5 rounded-full hover:bg-red-50 text-muted-foreground hover:text-red-500 transition-all shrink-0"
+                className="ml-1 p-1.5 rounded-full bg-red-50 text-red-400 hover:bg-red-100 hover:text-red-600 transition-all shrink-0 md:opacity-0 md:group-hover:opacity-100"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
