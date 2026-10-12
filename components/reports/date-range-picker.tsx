@@ -83,7 +83,7 @@ export function DateRangePicker({ dateRange, setDateRange }: DateRangePickerProp
   })
 
   const pickerContent = (
-    <div className={cn("flex flex-col", isMobile ? "w-full" : "w-[300px]")}>
+    <div className={cn("flex flex-col", isMobile ? "w-full" : "w-[580px]")}>
       {/* Years */}
       <div className="p-3 border-b">
         <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-2">Year</p>
@@ -135,10 +135,14 @@ export function DateRangePicker({ dateRange, setDateRange }: DateRangePickerProp
           defaultMonth={dateRange.from}
           selected={{ from: dateRange.from, to: dateRange.to }}
           onSelect={(range) => {
-            if (range?.from && range?.to) apply({ from: range.from, to: range.to })
-            else if (range?.from) setDateRange({ from: range.from, to: range.from })
+            if (range?.from && range?.to) {
+              apply({ from: range.from, to: range.to })
+            } else if (range?.from) {
+              // First click — keep picker open, just update start date
+              setDateRange({ from: range.from, to: range.from })
+            }
           }}
-          numberOfMonths={1}
+          numberOfMonths={isMobile ? 1 : 2}
           disabled={{ after: new Date() }}
           className="p-0"
         />

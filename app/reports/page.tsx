@@ -305,6 +305,7 @@ export default function ReportsPage() {
   const [billPayments, setBillPayments] = useState<any[]>([])
   const [products, setProducts] = useState<Product[]>(() => getPosMemCache() as unknown as Product[])
   const [todaySales, setTodaySales] = useState<Sale[]>([])
+  const [todayEwalletTransactions, setTodayEwalletTransactions] = useState<EWalletTransaction[]>([])
   const [tobaccoProductIds, setTobaccoProductIds] = useState<Set<string>>(() => {
     const posCache = getPosMemCache()
     return new Set(posCache.filter(p => {
@@ -345,11 +346,15 @@ export default function ReportsPage() {
       .catch(err => setLoadError(err.message))
       .finally(() => setIsLoading(false))
 
-    // Today's sales — always a separate query so Today card is accurate regardless of range
+    // Today's sales + ewallet — always separate queries so Today card is accurate regardless of range
     const todayStr = toPHDateString(new Date())
     fetch(`/api/sales?storeId=${storeId}&from=${todayStr}&to=${todayStr}`, { cache: "no-store" })
       .then(r => r.json())
       .then(({ data }) => { if (Array.isArray(data)) setTodaySales(data) })
+      .catch(() => {})
+    fetch(`/api/ewallet-transactions?storeId=${storeId}&from=${todayStr}&to=${todayStr}`, { cache: "no-store" })
+      .then(r => r.json())
+      .then(({ data }) => { if (Array.isArray(data)) setTodayEwalletTransactions(data) })
       .catch(() => {})
 
     // Tobacco product IDs for the Today card
@@ -426,10 +431,8 @@ export default function ReportsPage() {
   }, [sales, ewalletTransactions, billPayments])
 
   const today = useMemo(() => {
-    // Use PH midnight so "today" is correct regardless of browser timezone
-    const todayStart = todayStartPH()
     const activeTodaySales = todaySales.filter(s => (s.status as string) !== "voided")
-    const todayEwallet = ewalletTransactions.filter(t => new Date(t.createdAt as any) >= todayStart)
+    const todayEwallet = todayEwalletTransactions
     const gross = activeTodaySales.reduce((sum, s) => sum + s.total, 0)
     const profit = activeTodaySales.reduce((sum, s) => sum + s.profit, 0)
     const txCount = activeTodaySales.length
@@ -448,7 +451,7 @@ export default function ReportsPage() {
       }, {} as Record<string, { name: string; qty: number; revenue: number }>)
     ).sort((a, b) => b.qty - a.qty).slice(0, 5)
     return { gross, profit, txCount, itemsSold, eGross, eProfit, tobaccoGross, tobaccoProfit, topItems }
-  }, [todaySales, ewalletTransactions, tobaccoProductIds, tobaccoIdsFromApi])
+  }, [todaySales, todayEwalletTransactions, tobaccoProductIds, tobaccoIdsFromApi])
   const todayFormatted = new Date().toLocaleDateString("en-PH", { weekday: "long", year: "numeric", month: "long", day: "numeric" })
 
   const rangeLabel = `${dateRange.from.toLocaleDateString("en-CA")}_to_${dateRange.to.toLocaleDateString("en-CA")}`
