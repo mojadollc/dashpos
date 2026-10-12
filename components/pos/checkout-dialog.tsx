@@ -210,7 +210,8 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
           throw new Error(error || "Failed to save sale")
         }
       } catch (error) {
-        console.error("[checkout] Sale write failed:", error)
+        const msg = String(error instanceof Error ? error.message : error).replace(/[\r\n]/g, " ")
+        console.error("[checkout] Sale write failed:", msg)
         toast({ title: "❌ Sale failed to save!", description: "Please try again. " + (error instanceof Error ? error.message : ""), variant: "destructive" })
         setIsProcessing(false)
         return

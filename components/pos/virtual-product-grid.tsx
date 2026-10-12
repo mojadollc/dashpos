@@ -22,7 +22,7 @@ import { normaliseImageUrl } from "@/lib/image-url"
 import type { PosProduct } from "@/lib/pos/product-store"
 
 const COLS = 2
-const ROW_HEIGHT = 220 // px — approximate card height (image + text)
+const ROW_HEIGHT = 240 // px — buffered to account for variant labels / sale price rows
 const OVERSCAN = 3    // extra rows above/below viewport
 
 interface Props {
@@ -121,11 +121,11 @@ export function VirtualProductGrid({ products, onAdd }: Props) {
   const paddingTop = firstVisibleRow * ROW_HEIGHT
   const paddingBottom = Math.max(0, (totalRows - lastVisibleRow - 1) * ROW_HEIGHT)
 
-  const visibleProducts: PosProduct[] = []
+  const visibleProducts: Array<{ product: PosProduct; globalIdx: number }> = []
   for (let row = firstVisibleRow; row <= lastVisibleRow; row++) {
     for (let col = 0; col < COLS; col++) {
       const idx = row * COLS + col
-      if (idx < products.length) visibleProducts.push(products[idx])
+      if (idx < products.length) visibleProducts.push({ product: products[idx], globalIdx: idx })
     }
   }
 
@@ -159,19 +159,16 @@ export function VirtualProductGrid({ products, onAdd }: Props) {
       style={{ height: "calc(100vh - 220px)", minHeight: 400 }}
     >
       <div style={{ height: totalHeight, position: "relative" }}>
-        <div style={{ paddingTop, paddingBottom }}>
+        <div style={{ position: "absolute", top: paddingTop, left: 0, right: 0 }}>
           <div className="grid grid-cols-2 gap-3">
-            {visibleProducts.map((product, i) => {
-              const globalIdx = firstVisibleRow * COLS + i
-              return (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  idx={globalIdx}
-                  onAdd={onAdd}
-                />
-              )
-            })}
+            {visibleProducts.map(({ product, globalIdx }) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                idx={globalIdx}
+                onAdd={onAdd}
+              />
+            ))}
           </div>
         </div>
       </div>

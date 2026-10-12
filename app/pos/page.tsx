@@ -60,7 +60,9 @@ function CartQuantityInput({
     if (!editing.current) setLocalVal(String(item.quantity))
   }, [item.quantity])
 
-  const commit = (raw: string) => {
+  const commit = (raw: string, relatedTarget?: EventTarget | null) => {
+    // Skip commit if focus moved to a +/− stepper button — it will call updateQuantity itself
+    if (relatedTarget instanceof HTMLElement && relatedTarget.dataset.stepper) return
     editing.current = false
     const val = parseInt(raw)
     if (!isNaN(val) && val > 0) {
@@ -83,7 +85,7 @@ function CartQuantityInput({
         const v = parseInt(e.target.value)
         if (!isNaN(v) && v > 0) onLiveChange?.(v)
       }}
-      onBlur={(e) => commit(e.target.value)}
+      onBlur={(e) => commit(e.target.value, e.relatedTarget)}
       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(localVal) } }}
       className={className ?? "h-9 w-14 text-center p-0 text-base font-semibold"}
       min="1"
@@ -110,10 +112,17 @@ export default function POSPage() {
   const [cart, setCart] = useState<CartItem[]>([])
 
   // Hydrate cart from localStorage after first paint to avoid SSR/client mismatch
+  // Also seed liveQuantities so subtotals are correct before any interaction
   useEffect(() => {
     try {
       const saved = localStorage.getItem(CART_KEY)
-      if (saved) setCart(JSON.parse(saved))
+      if (saved) {
+        const parsed: CartItem[] = JSON.parse(saved)
+        setCart(parsed)
+        setLiveQuantities(
+          Object.fromEntries(parsed.map(i => [i.cartLineId || i.id!, i.quantity]))
+        )
+      }
     } catch {}
   }, [])
 
@@ -349,7 +358,6 @@ export default function POSPage() {
 
     // Build a unique cart key that includes variant selections
     const variantKey = selectedVariants ? Object.values(selectedVariants).join("-") : ""
-    const cartId = variantKey ? `${liveProduct.id}_${variantKey}` : liveProduct.id
 
     setCart(prev => {
       const existingItem = prev.find((item) => {
@@ -501,9 +509,11 @@ export default function POSPage() {
               {cart.reduce((s, i) => s + i.quantity, 0)}
             </button>
           )}
-          <span className="inline-flex items-center gap-1 text-xs text-green-600 bg-green-50 border border-green-200 px-2 py-1 rounded-full">
-            <Usb className="h-3 w-3" /> Ready
-          </span>
+          {!showScanner && !showCheckout && (
+            <span className="inline-flex items-center gap-1 text-xs text-green-600 bg-green-50 border border-green-200 px-2 py-1 rounded-full">
+              <Usb className="h-3 w-3" /> Ready
+            </span>
+          )}
         </div>
       }
       stickyBar={
@@ -845,6 +855,7 @@ export default function POSPage() {
                                   variant="outline"
                                   size="sm"
                                   className="h-9 w-9 p-0 rounded-lg border-red-300 text-red-600 hover:bg-red-50 text-lg font-bold"
+                                  data-stepper="true"
                                   onPointerDown={(e) => { e.preventDefault(); (document.activeElement as HTMLElement)?.blur(); updateQuantity(item.cartLineId || item.id!, item.quantity - 1) }}
                                 >
                                   −
@@ -854,6 +865,7 @@ export default function POSPage() {
                                   variant="outline"
                                   size="sm"
                                   className="h-9 w-9 p-0 rounded-lg border-green-300 text-green-600 hover:bg-green-50 text-lg font-bold"
+                                  data-stepper="true"
                                   onPointerDown={(e) => { e.preventDefault(); (document.activeElement as HTMLElement)?.blur(); updateQuantity(item.cartLineId || item.id!, item.quantity + 1) }}
                                 >
                                   +
@@ -984,6 +996,7 @@ export default function POSPage() {
                       <div className="flex items-center bg-muted rounded-xl overflow-hidden">
                         <button
                           className="h-9 w-9 flex items-center justify-center text-red-500 font-bold text-lg active:bg-red-100 transition-colors"
+                          data-stepper="true"
                           onPointerDown={(e) => { e.preventDefault(); (document.activeElement as HTMLElement)?.blur(); updateQuantity(item.cartLineId || item.id!, item.quantity - 1) }}
                         >−</button>
                         <CartQuantityInput
@@ -994,6 +1007,7 @@ export default function POSPage() {
                         />
                         <button
                           className="h-9 w-9 flex items-center justify-center text-green-600 font-bold text-lg active:bg-green-100 transition-colors"
+                          data-stepper="true"
                           onPointerDown={(e) => { e.preventDefault(); (document.activeElement as HTMLElement)?.blur(); updateQuantity(item.cartLineId || item.id!, item.quantity + 1) }}
                         >+</button>
                       </div>
