@@ -4,21 +4,16 @@ import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react"
 import { useRouter } from "next/navigation"
 import {
   Settings,
-  TrendingUp,
   History,
   ArrowDownToLine,
   ArrowUpFromLine,
   Signal,
   Calendar,
   Zap,
-  Wallet,
-  ChevronRight,
   Smartphone,
   Send,
   RefreshCw,
-  AlertCircle,
 } from "lucide-react"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { TransactionForm } from "@/components/ewallet/transaction-form"
@@ -398,211 +393,77 @@ export default function EWalletPage() {
     </Select>
   )
 
-  // ── Quick Action Bar ────────────────────────────────────────────────────────
-  const QuickActions = (
-    <div className={`grid gap-3 ${canUseELoad ? "grid-cols-4" : "grid-cols-3"}`}>
-
-      {/* E-Load — only visible to store 8807 */}
-      {canUseELoad && (
-        <button
-          onClick={() => router.push("/ewallet/load")}
-          className="relative flex flex-col items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-purple-600 to-violet-700 text-white py-4 px-2 shadow-lg shadow-purple-500/30 active:scale-[0.97] transition-all hover:from-purple-700 hover:to-violet-800"
-        >
-          <div className="p-2.5 bg-white/20 rounded-xl">
-            <Zap className="h-6 w-6" />
-          </div>
-          <span className="text-[13px] font-bold">E-Load</span>
-          {gbitsBalance != null ? (
-            <span className="text-[10px] font-bold opacity-90">₱{gbitsBalance.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-          ) : (
-            <span className="text-[10px] opacity-75">GBits · All Networks</span>
-          )}
-          <div className="absolute top-2.5 right-2.5 bg-white/25 rounded-full px-1.5 py-0.5 text-[9px] font-bold tracking-wide">
-            LIVE
-          </div>
-        </button>
-      )}
-
-      {/* Cash-In Cash-out Record */}
-      <button
-        onClick={() => setActiveSheet("cashin")}
-        className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-600 text-white py-4 px-2 shadow-lg shadow-blue-500/25 active:scale-[0.97] transition-all hover:from-blue-600 hover:to-cyan-700"
-      >
-        <div className="p-2.5 bg-white/20 rounded-xl">
-          <ArrowDownToLine className="h-6 w-6" />
-        </div>
-        <span className="text-[13px] font-bold">Cash-in/out</span>
-        <span className="text-[10px] opacity-75">Record</span>
-      </button>
-
-      {/* Kiosk — hidden, coming soon */}
-
-      {/* HitPay Send Payout */}
-      <button
-        onClick={() => setActiveSheet("hitpay")}
-        className="relative flex flex-col items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 text-white py-4 px-2 shadow-lg shadow-rose-500/25 active:scale-[0.97] transition-all hover:from-rose-600 hover:to-pink-700"
-      >
-        <div className="p-2.5 bg-white/20 rounded-xl">
-          <Send className="h-6 w-6" />
-        </div>
-        <span className="text-[13px] font-bold">Send</span>
-        <span className="text-[10px] opacity-75">Xendit</span>
-      </button>
-    </div>
-  )
-
   return (
     <MobileAppShell
       title="E-Wallet"
       subtitle="GCash & Maya services"
-      headerAction={
-        <Button onClick={() => setShowSettings(true)} variant="outline" size="sm" className="h-9 gap-1.5">
-          <Settings className="h-4 w-4" />
-          <span className="hidden sm:inline">Settings</span>
-        </Button>
-      }
     >
-      {/* ── MOBILE — GCash-style layout ─────────────────────────────────────── */}
+      {/* ── MOBILE ── */}
       <div className="md:hidden -mx-4 -mt-4">
 
-        {/* ── Hero: 2-column wallet cards ── */}
-        <div className="px-4 pt-4 pb-0 grid grid-cols-2 gap-3">
-
-          {/* E-Load wallet card — exclusive to store 8807 */}
-          {canUseELoad ? (
-            <button
-              onClick={() => router.push("/ewallet/load")}
-              className="rounded-2xl overflow-hidden active:scale-[0.97] transition-all text-left"
-              style={{ background: "linear-gradient(135deg, #6d28d9 0%, #7c3aed 50%, #4f46e5 100%)", boxShadow: "0 6px 20px rgba(109,40,217,0.35)" }}
-            >
-              <div className="px-4 pt-4 pb-4">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
-                    <Zap className="h-4 w-4 text-white" />
-                  </div>
-                  <span className="text-[9px] font-bold text-white/70 bg-white/15 px-1.5 py-0.5 rounded-full tracking-widest">LIVE</span>
-                </div>
-                <p className="text-white/60 text-[9px] font-semibold uppercase tracking-widest mb-0.5">E-Load Wallet</p>
-                {gbitsBalanceLoading ? (
-                  <div className="h-7 w-24 bg-white/20 rounded-lg animate-pulse" />
-                ) : gbitsBalance != null ? (
-                  <p className="text-white text-[20px] font-black tracking-tight leading-none">
-                    ₱{gbitsBalance.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </p>
-                ) : (
-                  <p className="text-white/50 text-[12px]">Tap to check</p>
-                )}
-                <p className="text-white/40 text-[10px] mt-2">GBits · All Networks</p>
+        {/* Hero gradient header */}
+        <div className="relative px-5 pt-6 pb-8" style={{ background: "linear-gradient(160deg, #0d47a1 0%, #1565c0 40%, #1976d2 100%)" }}>
+          <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "radial-gradient(circle at 80% 20%, #fff 0%, transparent 60%)" }} />
+          <p className="text-white/60 text-[11px] font-bold uppercase tracking-widest mb-1">{periodLabel} Commission</p>
+          <p className="text-white text-[36px] font-black tracking-tight leading-none mb-4">
+            ₱{stats.totalProfit.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { label: "Cash-In",  value: stats.grossCashin,  color: "text-blue-200" },
+              { label: "Cash-Out", value: stats.grossCashout, color: "text-orange-200" },
+              { label: "Load",     value: stats.grossLoad,    color: "text-violet-200" },
+            ].map(s => (
+              <div key={s.label} className="bg-white/10 rounded-2xl px-3 py-2.5 text-center backdrop-blur-sm">
+                <p className={`text-[13px] font-black ${s.color}`}>₱{s.value.toLocaleString("en-PH", { minimumFractionDigits: 0 })}</p>
+                <p className="text-white/50 text-[10px] font-semibold mt-0.5">{s.label}</p>
               </div>
-            </button>
-          ) : (
-            <div className="rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-600 text-white px-4 pt-4 pb-4">
-              <div className="flex items-center justify-between mb-3">
-                <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
-                  <ArrowDownToLine className="h-4 w-4 text-white" />
-                </div>
-              </div>
-              <p className="text-white/60 text-[9px] font-semibold uppercase tracking-widest mb-0.5">Quick Record</p>
-              <p className="text-white text-[16px] font-black">Cash-in/out</p>
-              <p className="text-white/40 text-[10px] mt-2">GCash · Maya</p>
-            </div>
-          )}
-
-          {/* Kiosk wallet card — hidden, coming soon */}
-          {canUseHitpay ? (
-            <div
-              onClick={() => setActiveSheet("hitpay")}
-              className="rounded-2xl overflow-hidden active:scale-[0.97] transition-all text-left cursor-pointer"
-              style={{ background: "linear-gradient(135deg, #be123c 0%, #f43f5e 50%, #fb7185 100%)", boxShadow: "0 6px 20px rgba(190,18,60,0.30)" }}
-            >
-              <div className="px-4 pt-4 pb-4">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center">
-                    <Send className="h-4 w-4 text-white" />
-                  </div>
-                  <div
-                    onClick={e => { e.stopPropagation(); fetchHitpayBalance() }}
-                    className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center active:scale-90 transition-transform cursor-pointer"
-                  >
-                    <RefreshCw className={`h-3 w-3 text-white ${hitpayBalanceLoading ? "animate-spin" : ""}`} />
-                  </div>
-                </div>
-                <p className="text-white/60 text-[9px] font-semibold uppercase tracking-widest mb-0.5">Payout Wallet</p>
-                {hitpayBalanceLoading ? (
-                  <div className="h-7 w-24 bg-white/20 rounded-lg animate-pulse" />
-                ) : hitpayBalanceError ? (
-                  <p className="text-white/50 text-[12px]">Not configured</p>
-                ) : hitpayBalance != null ? (
-                  <p className="text-white text-[20px] font-black tracking-tight leading-none">
-                    ₱{hitpayBalance.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </p>
-                ) : (
-                  <p className="text-white/50 text-[12px]">Tap to check</p>
-                )}
-                <p className="text-white/40 text-[10px] mt-2">Powered by Xendit</p>
-              </div>
-            </div>
-          ) : null}
-        </div>
-
-        {/* ── Action buttons row — visible to all stores ── */}
-        <div className="px-4 pt-5 pb-2">
-          <div className="flex items-start justify-between gap-2">
-            <button onClick={() => setActiveSheet("cashin")} className="flex flex-col items-center gap-1.5 active:scale-90 transition-transform">
-              <div className="w-12 h-12 rounded-2xl bg-blue-500 flex items-center justify-center shadow-md shadow-blue-500/30">
-                <ArrowDownToLine className="h-5 w-5 text-white" />
-              </div>
-              <span className="text-[10px] font-semibold text-foreground text-center">Cash In/Out</span>
-            </button>
-
-            {canUseHitpay && (
-              <button onClick={() => setActiveSheet("hitpay")} className="flex flex-col items-center gap-1.5 active:scale-90 transition-transform">
-                <div className="w-12 h-12 rounded-2xl bg-rose-500 flex items-center justify-center shadow-md shadow-rose-500/30">
-                  <Send className="h-5 w-5 text-white" />
-                </div>
-                <span className="text-[10px] font-semibold text-foreground text-center">Send</span>
-              </button>
-            )}
-
-            {canUseELoad && (
-              <button onClick={() => router.push("/ewallet/load")} className="flex flex-col items-center gap-1.5 active:scale-90 transition-transform">
-                <div className="w-12 h-12 rounded-2xl bg-violet-600 flex items-center justify-center shadow-md shadow-violet-500/30">
-                  <Zap className="h-5 w-5 text-white" />
-                </div>
-                <span className="text-[10px] font-semibold text-foreground text-center">Load</span>
-              </button>
-            )}
-
-            {/* Kiosk action button — hidden, coming soon */}
+            ))}
           </div>
         </div>
 
-        {/* ── Divider ── */}
-        <div className="mx-4 my-3 border-t border-border/40" />
-
-        {/* ── Period selector ── */}
-        <div className="px-4 mb-3">{PeriodSelect}</div>
-
-        {/* ── Stats row ── */}
-        <div className="px-4 grid grid-cols-4 gap-2 mb-3">
-          {[
-            { label: "Profit",   value: `₱${stats.totalProfit.toLocaleString("en-PH", { minimumFractionDigits: 0 })}`,   color: "text-green-600" },
-            { label: "Cash-In",  value: `₱${stats.grossCashin.toLocaleString("en-PH", { minimumFractionDigits: 0 })}`,  color: "text-blue-600" },
-            { label: "Cash-Out", value: `₱${stats.grossCashout.toLocaleString("en-PH", { minimumFractionDigits: 0 })}`, color: "text-orange-600" },
-            { label: "Load",     value: `₱${stats.grossLoad.toLocaleString("en-PH", { minimumFractionDigits: 0 })}`,    color: "text-violet-600" },
-          ].map(s => (
-            <div key={s.label} className="bg-white rounded-2xl p-3 shadow-sm border border-border/30 text-center">
-              <p className={`text-[13px] font-black truncate ${s.color}`}>{s.value}</p>
-              <p className="text-[10px] text-muted-foreground mt-0.5">{s.label}</p>
-            </div>
-          ))}
+        {/* Action buttons — floating card over hero */}
+        <div className="mx-4 -mt-4 bg-white rounded-3xl shadow-xl border border-border/20 px-4 py-4 mb-4">
+          <div className="flex items-start justify-around">
+            <button onClick={() => setActiveSheet("cashin")} className="flex flex-col items-center gap-2 active:scale-90 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/30">
+                <ArrowDownToLine className="h-6 w-6 text-white" />
+              </div>
+              <span className="text-[11px] font-bold text-foreground">Cash In/Out</span>
+            </button>
+            {canUseHitpay && (
+              <button onClick={() => setActiveSheet("hitpay")} className="flex flex-col items-center gap-2 active:scale-90 transition-transform">
+                <div className="w-14 h-14 rounded-2xl bg-rose-500 flex items-center justify-center shadow-lg shadow-rose-500/30">
+                  <Send className="h-6 w-6 text-white" />
+                </div>
+                <span className="text-[11px] font-bold text-foreground">Send</span>
+              </button>
+            )}
+            {canUseELoad && (
+              <button onClick={() => router.push("/ewallet/load")} className="flex flex-col items-center gap-2 active:scale-90 transition-transform">
+                <div className="w-14 h-14 rounded-2xl bg-violet-600 flex items-center justify-center shadow-lg shadow-violet-500/30">
+                  <Zap className="h-6 w-6 text-white" />
+                </div>
+                <span className="text-[11px] font-bold text-foreground">E-Load</span>
+              </button>
+            )}
+            <button onClick={() => setShowSettings(true)} className="flex flex-col items-center gap-2 active:scale-90 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center">
+                <Settings className="h-6 w-6 text-slate-500" />
+              </div>
+              <span className="text-[11px] font-bold text-foreground">Settings</span>
+            </button>
+          </div>
         </div>
 
-        {/* ── Transaction history ── */}
+        {/* Period selector */}
+        <div className="px-4 mb-3">{PeriodSelect}</div>
+
+        {/* Transaction history */}
         <div className="px-4 pb-28">
           <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2">{historyTitle}</p>
-          <div className="bg-white rounded-2xl shadow-sm border border-border/30 overflow-hidden">
-            <div className="p-3">
+          <div className="bg-white rounded-2xl shadow-sm border border-border/20 overflow-hidden">
+            <div className="px-3">
               <TransactionHistory
                 transactions={transactions}
                 cashinTransactions={cashinTransactions}
@@ -618,161 +479,94 @@ export default function EWalletPage() {
         </div>
       </div>
 
-      {/* ── DESKTOP ────────────────────────────────────────────────────────── */}
-      <div className="hidden md:block space-y-6">
+      {/* ── DESKTOP ── */}
+      <div className="hidden md:block space-y-5">
 
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Quick Actions</p>
-          {QuickActions}
-        </div>
-
-        <div>
-          <div className="flex items-center gap-2 mb-4">{PeriodSelect}</div>
-          <div className="grid gap-2 grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
-            <Card>
-              <CardHeader className="p-3 pb-1">
-                <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                  <TrendingUp className="h-3 w-3" />{periodLabel} Profit
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-3 pt-0">
-                <div className="text-lg font-bold text-secondary">₱{stats.totalProfit.toFixed(2)}</div>
-              </CardContent>
-            </Card>
-
+        {/* Hero banner */}
+        <div className="rounded-3xl px-8 py-6 flex items-center justify-between" style={{ background: "linear-gradient(135deg, #0d47a1 0%, #1565c0 50%, #1976d2 100%)" }}>
+          <div>
+            <p className="text-white/60 text-xs font-bold uppercase tracking-widest mb-1">{periodLabel} Commission Earned</p>
+            <p className="text-white text-4xl font-black tracking-tight">₱{stats.totalProfit.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p>
             {period !== "today" && (
-              <Card>
-                <CardHeader className="p-3 pb-1">
-                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                    <TrendingUp className="h-3 w-3" />Today's Profit
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-3 pt-0">
-                  <div className="text-lg font-bold text-secondary">₱{stats.todayProfit.toFixed(2)}</div>
-                </CardContent>
-              </Card>
+              <p className="text-white/60 text-sm mt-1">Today: <span className="text-white font-bold">₱{stats.todayProfit.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span></p>
             )}
-
-            <Card>
-              <CardHeader className="p-3 pb-1">
-                <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                  <ArrowDownToLine className="h-3 w-3" />Cash-In
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-3 pt-0">
-                <div className="text-lg font-bold text-blue-600">₱{stats.grossCashin.toFixed(2)}</div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="p-3 pb-1">
-                <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                  <ArrowUpFromLine className="h-3 w-3" />Cash-Out
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-3 pt-0">
-                <div className="text-lg font-bold text-orange-600">₱{stats.grossCashout.toFixed(2)}</div>
-              </CardContent>
-            </Card>
-
-            {/* Load stat — tappable only for store 8807 */}
-            {canUseELoad ? (
-              <button onClick={() => router.push("/ewallet/load")} className="text-left">
-                <Card className="border-purple-200 hover:border-purple-400 hover:shadow-md transition-all cursor-pointer h-full">
-                  <CardHeader className="p-3 pb-1">
-                    <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                      <Signal className="h-3 w-3" />Load
-                      <ChevronRight className="h-3 w-3 ml-auto text-purple-400" />
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-3 pt-0">
-                    <div className="text-lg font-bold text-purple-600">₱{stats.grossLoad.toFixed(2)}</div>
-                  </CardContent>
-                </Card>
-              </button>
-            ) : (
-              <Card>
-                <CardHeader className="p-3 pb-1">
-                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                    <Signal className="h-3 w-3" />Load
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-3 pt-0">
-                  <div className="text-lg font-bold text-purple-600">₱{stats.grossLoad.toFixed(2)}</div>
-                </CardContent>
-              </Card>
-            )}
-
-            {canUseELoad && (
-              <button onClick={() => router.push("/ewallet/load")} className="text-left">
-                <Card className="border-violet-200 hover:border-violet-400 hover:shadow-md transition-all cursor-pointer h-full">
-                  <CardHeader className="p-3 pb-1">
-                    <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                      <Zap className="h-3 w-3 text-violet-500" />GBits Balance
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="p-3 pt-0">
-                    <div className="text-lg font-bold text-violet-600">
-                      {gbitsBalanceLoading ? "..." : gbitsBalance != null ? `₱${gbitsBalance.toFixed(2)}` : "N/A"}
-                    </div>
-                  </CardContent>
-                </Card>
-              </button>
-            )}
-
-            <button onClick={fetchHitpayBalance} className="text-left">
-              <Card className="border-rose-200 hover:border-rose-400 hover:shadow-md transition-all cursor-pointer h-full">
-                <CardHeader className="p-3 pb-1">
-                  <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                    <Send className="h-3 w-3 text-rose-500" />Xendit Balance
-                    <RefreshCw className={`h-3 w-3 ml-auto text-rose-400 ${hitpayBalanceLoading ? "animate-spin" : ""}`} />
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-3 pt-0">
-                  <div className="text-lg font-bold text-rose-600">
-                    {hitpayBalanceLoading ? "..." : hitpayBalanceError ? "N/A" : hitpayBalance != null ? `₱${hitpayBalance.toFixed(2)}` : "N/A"}
-                  </div>
-                </CardContent>
-              </Card>
-            </button>
-
-            <Card>
-              <CardHeader className="p-3 pb-1">
-                <CardTitle className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                  <History className="h-3 w-3" />Transactions
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-3 pt-0">
-                <div className="text-lg font-bold">{stats.totalTransactions}</div>
-              </CardContent>
-            </Card>
+          </div>
+          <div className="flex items-center gap-3">
+            {PeriodSelect}
+            <Button onClick={() => setShowSettings(true)} variant="outline" size="sm"
+              className="h-9 gap-1.5 bg-white/10 border-white/20 text-white hover:bg-white/20">
+              <Settings className="h-4 w-4" /><span>Settings</span>
+            </Button>
           </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-1">
-            <Card>
-              <CardHeader className="p-3 pb-2">
-                <CardTitle className="flex items-center gap-2 text-sm">
-                  <Smartphone className="h-4 w-4" />New Transaction
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-3 pt-0">
-                {commissionSettings ? (
-                  <TransactionForm commissionSettings={commissionSettings} onSuccess={onTxSuccess} />
-                ) : (
-                  <div className="py-8 text-center text-sm text-muted-foreground">Loading settings...</div>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+        {/* Stat cards */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {[
+            { label: "Cash-In Volume",  value: stats.grossCashin,  color: "text-blue-600",   border: "border-blue-100",   Icon: ArrowDownToLine },
+            { label: "Cash-Out Volume", value: stats.grossCashout, color: "text-orange-600", border: "border-orange-100", Icon: ArrowUpFromLine },
+            { label: "Load Volume",     value: stats.grossLoad,    color: "text-violet-600", border: "border-violet-100", Icon: Signal },
+            { label: "Transactions",    value: stats.totalTransactions, color: "text-slate-700", border: "border-slate-100", Icon: History, isCount: true },
+          ].map(s => (
+            <div key={s.label} className={`bg-white rounded-2xl border ${s.border} p-4 shadow-sm`}>
+              <div className="flex items-center gap-2 mb-2">
+                <s.Icon className={`h-4 w-4 ${s.color}`} />
+                <p className="text-xs font-semibold text-muted-foreground">{s.label}</p>
+              </div>
+              <p className={`text-xl font-black ${s.color}`}>
+                {(s as any).isCount ? s.value : `₱${(s.value as number).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`}
+              </p>
+            </div>
+          ))}
+        </div>
 
+        {/* Quick actions */}
+        <div className="flex items-center gap-3">
+          <button onClick={() => setActiveSheet("cashin")}
+            className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-blue-600 text-white font-bold text-sm shadow-lg shadow-blue-500/25 hover:bg-blue-700 transition-colors">
+            <ArrowDownToLine className="h-4 w-4" />Cash-In / Out
+          </button>
+          {canUseHitpay && (
+            <button onClick={() => setActiveSheet("hitpay")}
+              className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-rose-500 text-white font-bold text-sm shadow-lg shadow-rose-500/25 hover:bg-rose-600 transition-colors">
+              <Send className="h-4 w-4" />Send Payout
+            </button>
+          )}
+          {canUseELoad && (
+            <button onClick={() => router.push("/ewallet/load")}
+              className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-violet-600 text-white font-bold text-sm shadow-lg shadow-violet-500/25 hover:bg-violet-700 transition-colors">
+              <Zap className="h-4 w-4" />E-Load
+            </button>
+          )}
+          {canUseELoad && gbitsBalance != null && (
+            <span className="text-sm text-muted-foreground">GBits: <span className="font-bold text-violet-600">₱{gbitsBalance.toFixed(2)}</span></span>
+          )}
+          {canUseHitpay && (
+            <button onClick={fetchHitpayBalance} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-rose-600 transition-colors ml-auto">
+              <RefreshCw className={`h-3.5 w-3.5 ${hitpayBalanceLoading ? "animate-spin" : ""}`} />
+              Xendit: {hitpayBalanceError ? "N/A" : hitpayBalance != null ? `₱${hitpayBalance.toFixed(2)}` : "..."}
+            </button>
+          )}
+        </div>
+
+        {/* Form + history */}
+        <div className="grid gap-5 lg:grid-cols-3">
+          <div className="lg:col-span-1">
+            <div className="bg-white rounded-3xl border border-border/40 shadow-sm p-5">
+              <p className="text-sm font-black text-foreground mb-4 flex items-center gap-2">
+                <Smartphone className="h-4 w-4 text-blue-600" />New Transaction
+              </p>
+              {commissionSettings ? (
+                <TransactionForm commissionSettings={commissionSettings} onSuccess={onTxSuccess} />
+              ) : (
+                <div className="py-8 text-center text-sm text-muted-foreground">Loading settings...</div>
+              )}
+            </div>
+          </div>
           <div className="lg:col-span-2">
-            <Card>
-              <CardHeader className="p-3 pb-2">
-                <CardTitle className="text-sm">{historyTitle}</CardTitle>
-              </CardHeader>
-              <CardContent className="p-3 pt-0">
+            <div className="bg-white rounded-3xl border border-border/40 shadow-sm p-5">
+              <p className="text-sm font-black text-foreground mb-1">{historyTitle}</p>
+              <div className="max-h-[600px] overflow-y-auto">
                 <TransactionHistory
                   transactions={transactions}
                   cashinTransactions={cashinTransactions}
@@ -783,8 +577,8 @@ export default function EWalletPage() {
                   isLoadingMore={isLoadingMore}
                   emptyHint={period === "today" ? "No transactions today" : `No transactions for ${periodLabel.toLowerCase()}`}
                 />
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </div>
         </div>
 

@@ -1,6 +1,5 @@
 "use client"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ArrowDownToLine, ArrowUpFromLine, Clock, Signal, Smartphone, Trash2 } from "lucide-react"
 import type { EWalletTransaction } from "@/lib/types"
@@ -11,7 +10,6 @@ interface TransactionHistoryProps {
   cashinTransactions: any[]
   isLoading: boolean
   onRefresh?: () => void
-  /** Optional: show a Load more control when history is date-limited */
   hasMore?: boolean
   onLoadMore?: () => void
   isLoadingMore?: boolean
@@ -21,27 +19,24 @@ interface TransactionHistoryProps {
 function fmtDate(timestamp: any) {
   const date = timestamp instanceof Date ? timestamp : new Date(timestamp)
   return new Intl.DateTimeFormat("en-PH", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
+    month: "short", day: "numeric", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
   }).format(date)
 }
 
+const TYPE_CONFIG = {
+  cashin:  { label: "Cash-In",  icon: ArrowDownToLine,  bg: "bg-blue-100",   iconColor: "text-blue-600",   amountColor: "text-blue-700" },
+  cashout: { label: "Cash-Out", icon: ArrowUpFromLine,  bg: "bg-orange-100", iconColor: "text-orange-600", amountColor: "text-orange-700" },
+  load:    { label: "E-Load",   icon: Signal,           bg: "bg-violet-100", iconColor: "text-violet-600", amountColor: "text-violet-700" },
+}
+
 export function TransactionHistory({
-  transactions,
-  cashinTransactions,
-  isLoading,
-  onRefresh,
-  hasMore,
-  onLoadMore,
-  isLoadingMore,
-  emptyHint,
+  transactions, cashinTransactions, isLoading, onRefresh,
+  hasMore, onLoadMore, isLoadingMore, emptyHint,
 }: TransactionHistoryProps) {
   const { toast } = useToast()
 
-  const handleDeleteManual = async (id: string) => {
+  const handleDelete = async (id: string) => {
     if (!confirm("Delete this transaction? This cannot be undone.")) return
     try {
       const res = await fetch(`/api/ewallet-transactions?id=${id}`, { method: "DELETE" })
@@ -55,9 +50,16 @@ export function TransactionHistory({
 
   if (isLoading) {
     return (
-      <div className="space-y-3">
-        {[1, 2, 3].map(i => (
-          <div key={i} className="h-24 bg-muted rounded-lg animate-pulse" />
+      <div className="space-y-2">
+        {[1, 2, 3, 4].map(i => (
+          <div key={i} className="flex items-center gap-3 p-3">
+            <div className="w-10 h-10 rounded-full bg-muted animate-pulse shrink-0" />
+            <div className="flex-1 space-y-2">
+              <div className="h-3 bg-muted rounded animate-pulse w-1/3" />
+              <div className="h-3 bg-muted rounded animate-pulse w-1/2" />
+            </div>
+            <div className="h-4 bg-muted rounded animate-pulse w-16" />
+          </div>
         ))}
       </div>
     )
@@ -65,107 +67,63 @@ export function TransactionHistory({
 
   if (transactions.length === 0 && cashinTransactions.length === 0) {
     return (
-      <div className="py-12 text-center">
-        <Clock className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-        <p className="text-sm text-muted-foreground">{emptyHint || "No transactions yet"}</p>
+      <div className="py-16 text-center">
+        <div className="w-16 h-16 rounded-full bg-muted/60 flex items-center justify-center mx-auto mb-3">
+          <Clock className="h-7 w-7 text-muted-foreground" />
+        </div>
+        <p className="text-sm font-medium text-muted-foreground">{emptyHint || "No transactions yet"}</p>
       </div>
     )
   }
 
   type Row =
     | { kind: "manual"; data: EWalletTransaction; date: Date }
-    | { kind: "kiosk"; data: any; date: Date }
+    | { kind: "kiosk";  data: any;                date: Date }
 
   const rows: Row[] = [
-    ...transactions.map(t => ({
-      kind: "manual" as const,
-      data: t,
-      date: t.createdAt ? new Date(t.createdAt as any) : new Date(0),
-    })),
-    ...cashinTransactions.map(t => ({
-      kind: "kiosk" as const,
-      data: t,
-      date: t.createdAt ? new Date(t.createdAt) : new Date(0),
-    })),
+    ...transactions.map(t => ({ kind: "manual" as const, data: t, date: t.createdAt ? new Date(t.createdAt as any) : new Date(0) })),
+    ...cashinTransactions.map(t => ({ kind: "kiosk" as const, data: t, date: t.createdAt ? new Date(t.createdAt) : new Date(0) })),
   ].sort((a, b) => b.date.getTime() - a.date.getTime())
 
   return (
-    <div className="space-y-3 max-h-[600px] overflow-y-auto">
+    <div className="divide-y divide-border/40">
       {rows.map(row => {
         if (row.kind === "manual") {
           const t = row.data
+          const cfg = TYPE_CONFIG[t.type as keyof typeof TYPE_CONFIG] ?? TYPE_CONFIG.cashin
+          const Icon = cfg.icon
+          const commission = t.commission ?? Math.abs(t.profit || 0)
+          const providerLabel = t.type === "load" ? "E-Load" : t.provider?.toUpperCase()
+
           return (
-            <div key={t.id} className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
-              <div className="flex items-start justify-between mb-3">
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`h-10 w-10 rounded-full flex items-center justify-center ${
-                      t.type === "cashin"
-                        ? "bg-secondary/20"
-                        : t.type === "load"
-                          ? "bg-purple-100"
-                          : "bg-primary/20"
-                    }`}
-                  >
-                    {t.type === "cashin" ? (
-                      <ArrowDownToLine className="h-5 w-5 text-secondary" />
-                    ) : t.type === "load" ? (
-                      <Signal className="h-5 w-5 text-purple-600" />
-                    ) : (
-                      <ArrowUpFromLine className="h-5 w-5 text-primary" />
-                    )}
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <Badge variant={t.type === "cashin" ? "default" : "outline"} className="capitalize">
-                        {t.type}
-                      </Badge>
-                      {t.type === "load" ? (
-                        <Badge variant="outline" className="text-purple-600 border-purple-300">E-Load</Badge>
-                      ) : (
-                        <Badge variant="outline" className="uppercase">{t.provider}</Badge>
-                      )}
-                    </div>
-                    <p className="text-xs text-muted-foreground">{fmtDate(t.createdAt)}</p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <div className="text-right">
-                    <div className="font-bold text-lg">₱{t.amount.toFixed(2)}</div>
-                    <div className="text-xs text-green-600 font-semibold">
-                      +₱{Math.abs(t.profit).toFixed(2)} {t.type === "load" ? "service fee" : "commission"}
-                    </div>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-destructive hover:text-destructive shrink-0"
-                    onClick={() => handleDeleteManual(t.id!)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
+            <div key={t.id} className="flex items-center gap-3 py-3.5 px-1 group">
+              <div className={`w-10 h-10 rounded-full ${cfg.bg} flex items-center justify-center shrink-0`}>
+                <Icon className={`h-4.5 w-4.5 ${cfg.iconColor}`} />
               </div>
-              {(t.customerName || t.customerNumber) && (
-                <div className="mb-2 text-sm">
-                  {t.customerName && (
-                    <div className="text-muted-foreground">
-                      <span className="font-medium">Customer:</span> {t.customerName}
-                    </div>
-                  )}
-                  {t.customerNumber && (
-                    <div className="text-muted-foreground">
-                      <span className="font-medium">Number:</span> {t.customerNumber}
-                    </div>
-                  )}
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  <span className="text-[13px] font-bold text-foreground">{cfg.label}</span>
+                  <span className="text-[10px] font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full uppercase">{providerLabel}</span>
                 </div>
-              )}
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Ref: {t.referenceNumber}</span>
-                {t.type !== "load" && (
-                  <span className="text-muted-foreground">Rate: {(t.commissionRate * 100).toFixed(2)}%</span>
+                {(t.customerName || t.customerNumber) && (
+                  <p className="text-[12px] text-muted-foreground truncate">
+                    {t.customerName}{t.customerName && t.customerNumber ? " · " : ""}{t.customerNumber}
+                  </p>
+                )}
+                <p className="text-[11px] text-muted-foreground/70">{fmtDate(t.createdAt)}</p>
+              </div>
+              <div className="text-right shrink-0">
+                <p className={`text-[14px] font-black ${cfg.amountColor}`}>₱{t.amount.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p>
+                {commission > 0 && (
+                  <p className="text-[11px] font-semibold text-green-600">+₱{commission.toFixed(2)}</p>
                 )}
               </div>
+              <button
+                onClick={() => handleDelete(t.id!)}
+                className="opacity-0 group-hover:opacity-100 ml-1 p-1.5 rounded-full hover:bg-red-50 text-muted-foreground hover:text-red-500 transition-all shrink-0"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
             </div>
           )
         }
@@ -173,63 +131,40 @@ export function TransactionHistory({
         const k = row.data
         const sellerEarning = k.sellerEarning ?? k.fee ?? 0
         const statusColor =
-          k.status === "COMPLETED"
-            ? "bg-green-100 text-green-700"
-            : k.status === "PENDING"
-              ? "bg-yellow-100 text-yellow-700"
-              : k.status === "FAILED"
-                ? "bg-red-100 text-red-700"
-                : "bg-gray-100 text-gray-500"
+          k.status === "COMPLETED" ? "text-green-600 bg-green-50" :
+          k.status === "PENDING"   ? "text-yellow-600 bg-yellow-50" :
+          k.status === "FAILED"    ? "text-red-600 bg-red-50" : "text-gray-500 bg-gray-50"
 
         return (
-          <div key={k.id} className="border rounded-lg p-4 hover:bg-muted/50 transition-colors">
-            <div className="flex items-start justify-between mb-3">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-full flex items-center justify-center bg-blue-100">
-                  <Smartphone className="h-5 w-5 text-blue-600" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <Badge className="bg-blue-600 text-white">Kiosk Cash-In</Badge>
-                    <Badge variant="outline" className="uppercase">
-                      {k.channel}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">{fmtDate(k.createdAt)}</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="font-bold text-lg">
-                  ₱{(k.amountInserted ?? k.amount ?? 0).toLocaleString()}
-                </div>
-                <div className="text-xs text-secondary font-semibold">+₱{sellerEarning} your commission</div>
-              </div>
+          <div key={k.id} className="flex items-center gap-3 py-3.5 px-1">
+            <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
+              <Smartphone className="h-4.5 w-4.5 text-blue-600" />
             </div>
-            {(k.accountName || k.accountNumber) && (
-              <div className="mb-2 text-sm">
-                {k.accountName && (
-                  <div className="text-muted-foreground">
-                    <span className="font-medium">Customer:</span> {k.accountName}
-                  </div>
-                )}
-                {k.accountNumber && (
-                  <div className="text-muted-foreground">
-                    <span className="font-medium">Account:</span> {k.accountNumber}
-                  </div>
-                )}
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-1.5 mb-0.5">
+                <span className="text-[13px] font-bold text-foreground">Kiosk Cash-In</span>
+                <span className="text-[10px] font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full uppercase">{k.channel}</span>
               </div>
-            )}
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-muted-foreground">Sent: ₱{(k.sendAmount ?? 0).toLocaleString()}</span>
-              <span className={`px-2 py-0.5 rounded-full font-medium ${statusColor}`}>{k.status}</span>
+              {(k.accountName || k.accountNumber) && (
+                <p className="text-[12px] text-muted-foreground truncate">
+                  {k.accountName}{k.accountName && k.accountNumber ? " · " : ""}{k.accountNumber}
+                </p>
+              )}
+              <p className="text-[11px] text-muted-foreground/70">{fmtDate(k.createdAt)}</p>
+            </div>
+            <div className="text-right shrink-0">
+              <p className="text-[14px] font-black text-blue-700">₱{(k.amountInserted ?? k.amount ?? 0).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p>
+              {sellerEarning > 0 && <p className="text-[11px] font-semibold text-green-600">+₱{sellerEarning}</p>}
+              <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${statusColor}`}>{k.status}</span>
             </div>
           </div>
         )
       })}
 
       {hasMore && onLoadMore && (
-        <div className="pt-2 pb-4 flex justify-center">
-          <Button variant="outline" size="sm" onClick={onLoadMore} disabled={isLoadingMore}>
+        <div className="pt-3 pb-1 flex justify-center">
+          <Button variant="ghost" size="sm" onClick={onLoadMore} disabled={isLoadingMore}
+            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 text-xs font-semibold">
             {isLoadingMore ? "Loading..." : "Load older transactions"}
           </Button>
         </div>
