@@ -174,7 +174,16 @@ export default function ELoadPage() {
   }, [])
 
   const refreshBalance = async () => {
-    // GBits has no balance endpoint — balance only updates after a buy
+    const sid = getStoreId()
+    fetch(`/api/eload?storeId=${sid}&action=balance`)
+      .then(r => r.json())
+      .then(data => {
+        if (data.balance != null) {
+          setWalletBalance(data.balance)
+          localStorage.setItem("gbits_balance", String(data.balance))
+        }
+      })
+      .catch(() => {})
   }
 
   useEffect(() => () => { if (pollRef.current) clearTimeout(pollRef.current) }, [])
@@ -355,7 +364,7 @@ export default function ELoadPage() {
                 <ChevronLeft className="h-5 w-5" /> Back
               </button>
               <p className="font-black text-white text-base">E-Load</p>
-              <button onClick={() => loadSkus(true)} disabled={loading}
+              <button onClick={() => { loadSkus(true); refreshBalance() }} disabled={loading}
                 className="p-1.5 rounded-full bg-white/20 active:bg-white/30 transition-colors">
                 <RefreshCw className={`h-4 w-4 text-white ${loading ? "animate-spin" : ""}`} />
               </button>

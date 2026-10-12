@@ -45,16 +45,18 @@ async function getToken(): Promise<string> {
   return cachedToken!
 }
 
-async function gbitsGet(path: string): Promise<any> {
+async function gbitsGet(path: string, bearerPrefix = false): Promise<any> {
   const token = await getToken()
+  const authHeader = bearerPrefix ? `Bearer ${token}` : token
   const r = await fetch(`${GBITS_API_URL}${path}`, {
-    headers: { Authorization: token, Accept: "application/json", "User-Agent": UA },
+    headers: { Authorization: authHeader, Accept: "application/json", "User-Agent": UA },
   })
   if (r.status === 401) {
     cachedToken = null
     const freshToken = await authenticate()
+    const freshAuth = bearerPrefix ? `Bearer ${freshToken}` : freshToken
     const retry = await fetch(`${GBITS_API_URL}${path}`, {
-      headers: { Authorization: freshToken, Accept: "application/json", "User-Agent": UA },
+      headers: { Authorization: freshAuth, Accept: "application/json", "User-Agent": UA },
     })
     return retry.json()
   }
@@ -97,22 +99,28 @@ async function saveBalanceToDB(storeId: string, balance: number) {
 }
 
 async function fetchGbitsBalance(): Promise<number | null> {
-  const paths = [
-    `/eload/balance/${GBITS_BUSINESS_ID}`,
-    `/wallet/balance/${GBITS_BUSINESS_ID}`,
-    `/account/balance`,
-    `/balance/${GBITS_BUSINESS_ID}`,
+  // Try each path with both plain token and Bearer prefix
+  const probes: { path: string; bearer: boolean }[] = [
+    { path: `/eload/balance/${GBITS_BUSINESS_ID}`, bearer: false },
+    { path: `/eload/balance/${GBITS_BUSINESS_ID}`, bearer: true },
+    { path: `/wallet/balance/${GBITS_BUSINESS_ID}`, bearer: false },
+    { path: `/wallet/balance/${GBITS_BUSINESS_ID}`, bearer: true },
+    { path: `/account/balance`, bearer: false },
+    { path: `/account/balance`, bearer: true },
+    { path: `/balance/${GBITS_BUSINESS_ID}`, bearer: false },
   ]
-  for (const path of paths) {
+  for (const { path, bearer } of probes) {
     try {
-      const data = await gbitsGet(path)
-      console.log(`[eload] balance probe ${path} →`, JSON.stringify(data))
-      // Accept errorCode 0 OR missing errorCode (some endpoints omit it)
+      const data = await gbitsGet(path, bearer)
+      console.log(`[eload] balance probe ${path} (bearer=${bearer}) →`, JSON.stringify(data))
       if (data.errorCode === 0 || data.errorCode == null) {
         const c = data.content ?? data
+        // Exhaustive key search across all known GBits response shapes
         const bal =
           c.balance ?? c.walletBalance ?? c.remainingBalance ??
-          c.currentBalance ?? c.availableBalance ?? data.balance ?? null
+          c.currentBalance ?? c.availableBalance ?? c.eloadBalance ??
+          c.loadBalance ?? c.credits ?? c.credit ??
+          data.balance ?? data.walletBalance ?? null
         if (bal != null && !isNaN(Number(bal))) {
           console.log(`[eload] live balance from ${path}:`, bal)
           return Number(bal)
