@@ -438,40 +438,48 @@ export default function EWalletPage() {
         </div>
 
         {/* Action buttons — floating card over hero */}
-        <div className="mx-4 -mt-4 bg-white rounded-3xl shadow-xl border border-border/20 px-4 py-4 mb-4">
-          <div className="flex items-start justify-around">
-            <button onClick={() => setActiveSheet("cashin")} className="flex flex-col items-center gap-2 active:scale-90 transition-transform">
-              <div className="w-14 h-14 rounded-2xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/30">
-                <ArrowDownToLine className="h-6 w-6 text-white" />
-              </div>
-              <span className="text-[11px] font-bold text-foreground">Cash In/Out</span>
-            </button>
-            <div className="flex flex-col items-center gap-2 opacity-50 cursor-not-allowed">
-              <div className="w-14 h-14 rounded-2xl bg-slate-300 flex items-center justify-center">
-                <Send className="h-6 w-6 text-white" />
-              </div>
-              <span className="text-[11px] font-bold text-foreground">Send</span>
-              <span className="text-[9px] font-bold text-rose-400 -mt-1">Coming Soon</span>
-            </div>
-            {canUseELoad && (
-              <button onClick={() => router.push("/ewallet/load")} className="flex flex-col items-center gap-2 active:scale-90 transition-transform">
-                <div className="w-14 h-14 rounded-2xl bg-violet-600 flex items-center justify-center shadow-lg shadow-violet-500/30">
-                  <Zap className="h-6 w-6 text-white" />
+        <div className="mx-4 -mt-5 bg-white rounded-3xl shadow-xl border border-border/10 px-5 pt-5 pb-4 mb-4">
+          <div className="grid grid-cols-4 gap-3">
+            {[
+              { label: "Cash In/Out", icon: <ArrowDownToLine className="h-6 w-6 text-white" />, bg: "bg-blue-600", shadow: "shadow-blue-500/30", onClick: () => setActiveSheet("cashin"), disabled: false, soon: false },
+              { label: "Send",        icon: <Send className="h-6 w-6 text-white" />,            bg: "bg-slate-300", shadow: "",                   onClick: undefined,                          disabled: true,  soon: true  },
+              { label: "E-Load",      icon: <Zap className="h-6 w-6 text-white" />,             bg: "bg-violet-600", shadow: "shadow-violet-500/30", onClick: () => router.push("/ewallet/load"), disabled: !canUseELoad, soon: false },
+              { label: "Settings",    icon: <Settings className="h-6 w-6 text-slate-500" />,   bg: "bg-slate-100", shadow: "",                   onClick: () => setShowSettings(true),        disabled: false, soon: false },
+            ].map(btn => (
+              <button
+                key={btn.label}
+                onClick={btn.disabled ? undefined : btn.onClick}
+                disabled={btn.disabled}
+                className={`flex flex-col items-center gap-2 transition-transform ${btn.disabled ? "opacity-50 cursor-not-allowed" : "active:scale-90"}`}
+              >
+                <div className={`w-14 h-14 rounded-2xl ${btn.bg} flex items-center justify-center shadow-lg ${btn.shadow}`}>
+                  {btn.icon}
                 </div>
-                <span className="text-[11px] font-bold text-foreground">E-Load</span>
+                <span className="text-[11px] font-bold text-foreground text-center leading-tight">{btn.label}</span>
+                {btn.soon && <span className="text-[9px] font-bold text-rose-400 -mt-1">Coming Soon</span>}
               </button>
-            )}
-            <button onClick={() => setShowSettings(true)} className="flex flex-col items-center gap-2 active:scale-90 transition-transform">
-              <div className="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center">
-                <Settings className="h-6 w-6 text-slate-500" />
-              </div>
-              <span className="text-[11px] font-bold text-foreground">Settings</span>
-            </button>
+            ))}
           </div>
         </div>
 
-        {/* Period selector */}
-        <div className="px-4 mb-3">{PeriodSelect}</div>
+        {/* Period selector — pill tabs style */}
+        <div className="px-4 mb-3">
+          <div className="flex gap-2 bg-white rounded-2xl p-1.5 shadow-sm border border-border/20">
+            {(["today", "week", "month", "all"] as Period[]).map(p => (
+              <button
+                key={p}
+                onClick={() => setPeriod(p)}
+                className={`flex-1 py-2 rounded-xl text-[12px] font-bold transition-all ${
+                  period === p
+                    ? "bg-blue-600 text-white shadow-md"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {p === "today" ? "Today" : p === "week" ? "Week" : p === "month" ? "Month" : "All"}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {/* Transaction history */}
         <div className="px-4 pb-28">
