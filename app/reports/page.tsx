@@ -551,31 +551,25 @@ export default function ReportsPage() {
         <div className="rounded-3xl overflow-hidden shadow-lg" style={{ background: "linear-gradient(160deg, #e65100 0%, #FF8F00 40%, #FBC02D 100%)" }}>
           <div className="px-5 pt-5 pb-4">
             <div className="flex items-center gap-2 mb-1">
-              <Activity className="h-4 w-4 text-white/70" />
-              <div className="text-white/60 text-[11px] font-bold uppercase tracking-widest">Today's Performance</div>
+              <Activity className="h-4 w-4 text-black/50" />
+              <div className="text-black/60 text-[11px] font-bold uppercase tracking-widest">Today's Performance</div>
             </div>
-            <div className="text-white/50 text-[11px] mb-4">{todayFormatted}</div>
+            <div className="text-black/50 text-[11px] mb-4">{todayFormatted}</div>
           
           {isLoading ? <TodayCardSkeleton /> : (
             <div>
               <div className="grid grid-cols-3 gap-2 mb-3">
-                <div className="bg-white/10 rounded-2xl px-3 py-2.5 text-center backdrop-blur-sm">
-                  <p className="text-[13px] font-black text-blue-200">₱{today.gross.toLocaleString("en-PH", { minimumFractionDigits: 0 })}</p>
-                  <p className="text-white/50 text-[10px] font-semibold mt-0.5">Gross Sales</p>
+                <div className="bg-black/10 rounded-2xl px-3 py-2.5 text-center backdrop-blur-sm">
+                  <p className="text-[13px] font-black text-black/80">₱{today.gross.toLocaleString("en-PH", { minimumFractionDigits: 0 })}</p>
+                  <p className="text-black/50 text-[10px] font-semibold mt-0.5">Gross Sales</p>
                 </div>
-                <div className="bg-white/10 rounded-2xl px-3 py-2.5 text-center backdrop-blur-sm">
-                  <p className="text-[13px] font-black text-green-200">₱{today.profit.toLocaleString("en-PH", { minimumFractionDigits: 0 })}</p>
-                  <p className="text-white/50 text-[10px] font-semibold mt-0.5">Net Profit</p>
+                <div className="bg-black/10 rounded-2xl px-3 py-2.5 text-center backdrop-blur-sm">
+                  <p className="text-[13px] font-black text-black/80">₱{today.profit.toLocaleString("en-PH", { minimumFractionDigits: 0 })}</p>
+                  <p className="text-black/50 text-[10px] font-semibold mt-0.5">Net Profit</p>
                 </div>
-                <div className="bg-white/10 rounded-2xl px-3 py-2.5 text-center backdrop-blur-sm">
-                  <p className="text-[13px] font-black text-violet-200">₱{today.eGross.toLocaleString("en-PH", { minimumFractionDigits: 0 })}</p>
-                  <p className="text-white/50 text-[10px] font-semibold mt-0.5">E-Wallet</p>
-                </div>
-              </div>
-            </div>
-          )}
-          </div>
-          {!isLoading && (
+                <div className="bg-black/10 rounded-2xl px-3 py-2.5 text-center backdrop-blur-sm">
+                  <p className="text-[13px] font-black text-black/80">₱{today.eGross.toLocaleString("en-PH", { minimumFractionDigits: 0 })}</p>
+                  <p className="text-black/50 text-[10px] font-semibold mt-0.5">E-Wallet</p>
           <div className="bg-white px-5 pt-4 pb-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div className="bg-gray-50 rounded-2xl p-3 border border-gray-100">
@@ -758,10 +752,10 @@ export default function ReportsPage() {
           <div className="px-8 py-5">
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-white/70" />
-                <span className="text-white font-black text-sm">Today's Sales</span>
+                <CalendarDays className="h-4 w-4 text-black/50" />
+                <span className="text-black/80 font-black text-sm">Today's Sales</span>
               </div>
-              <span className="text-white/50 text-xs">{todayFormatted}</span>
+              <span className="text-black/50 text-xs">{todayFormatted}</span>
             </div>
             {!isLoading && (
               <div className="grid grid-cols-3 gap-2 mt-3">

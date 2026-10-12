@@ -404,34 +404,34 @@ export default function EWalletPage() {
         {/* Hero gradient header */}
         <div className="relative px-5 pt-6 pb-5" style={{ background: "linear-gradient(160deg, #e65100 0%, #FF8F00 40%, #FBC02D 100%)" }}>
           <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "radial-gradient(circle at 80% 20%, #fff 0%, transparent 60%)" }} />
-          <p className="text-white/60 text-[11px] font-bold uppercase tracking-widest mb-1">{periodLabel} Commission</p>
-          <p className="text-white text-[36px] font-black tracking-tight leading-none mb-4">
+          <p className="text-black/50 text-[11px] font-bold uppercase tracking-widest mb-1">{periodLabel} Commission</p>
+          <p className="text-black text-[36px] font-black tracking-tight leading-none mb-4">
             ₱{stats.totalProfit.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
           <div className="grid grid-cols-3 gap-2">
             {[
-              { label: "Cash-In",  value: stats.grossCashin,  color: "text-blue-200" },
-              { label: "Cash-Out", value: stats.grossCashout, color: "text-orange-200" },
-              { label: "Load",     value: stats.grossLoad,    color: "text-violet-200" },
+              { label: "Cash-In",  value: stats.grossCashin,  color: "text-brown-900" },
+              { label: "Cash-Out", value: stats.grossCashout, color: "text-brown-900" },
+              { label: "Load",     value: stats.grossLoad,    color: "text-brown-900" },
             ].map(s => (
-              <div key={s.label} className="bg-white/10 rounded-2xl px-3 py-2.5 text-center backdrop-blur-sm">
-                <p className={`text-[13px] font-black ${s.color}`}>₱{s.value.toLocaleString("en-PH", { minimumFractionDigits: 0 })}</p>
-                <p className="text-white/50 text-[10px] font-semibold mt-0.5">{s.label}</p>
+              <div key={s.label} className="bg-black/10 rounded-2xl px-3 py-2.5 text-center backdrop-blur-sm">
+                <p className="text-[13px] font-black text-black/80">₱{s.value.toLocaleString("en-PH", { minimumFractionDigits: 0 })}</p>
+                <p className="text-black/50 text-[10px] font-semibold mt-0.5">{s.label}</p>
               </div>
             ))}
           </div>
           {canUseELoad && (
-            <div className="mt-3 bg-white/10 rounded-2xl px-4 py-2.5 flex items-center justify-between backdrop-blur-sm">
+            <div className="mt-3 bg-black/10 rounded-2xl px-4 py-2.5 flex items-center justify-between backdrop-blur-sm">
               <div className="flex items-center gap-2">
-                <Zap className="h-3.5 w-3.5 text-violet-300" />
-                <p className="text-white/60 text-[11px] font-bold uppercase tracking-widest">GBits E-Load Balance</p>
+                <Zap className="h-3.5 w-3.5 text-black/50" />
+                <p className="text-black/50 text-[11px] font-bold uppercase tracking-widest">GBits E-Load Balance</p>
               </div>
               {gbitsBalanceLoading ? (
-                <div className="h-4 w-20 bg-white/20 rounded animate-pulse" />
+                <div className="h-4 w-20 bg-black/10 rounded animate-pulse" />
               ) : gbitsBalance != null ? (
-                <p className="text-white font-black text-[15px]">₱{gbitsBalance.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p>
+                <p className="text-black/80 font-black text-[15px]">₱{gbitsBalance.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p>
               ) : (
-                <p className="text-white/40 text-[12px]">Unavailable</p>
+                <p className="text-black/40 text-[12px]">Unavailable</p>
               )}
             </div>
           )}
@@ -528,16 +528,16 @@ export default function EWalletPage() {
         {/* Hero banner */}
         <div className="rounded-3xl px-8 py-6 flex items-center justify-between" style={{ background: "linear-gradient(135deg, #e65100 0%, #FF8F00 50%, #FBC02D 100%)" }}>
           <div>
-            <p className="text-white/60 text-xs font-bold uppercase tracking-widest mb-1">{periodLabel} Commission Earned</p>
-            <p className="text-white text-4xl font-black tracking-tight">₱{stats.totalProfit.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p>
+            <p className="text-black/50 text-xs font-bold uppercase tracking-widest mb-1">{periodLabel} Commission Earned</p>
+            <p className="text-black text-4xl font-black tracking-tight">₱{stats.totalProfit.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p>
             {period !== "today" && (
-              <p className="text-white/60 text-sm mt-1">Today: <span className="text-white font-bold">₱{stats.todayProfit.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span></p>
+              <p className="text-black/50 text-sm mt-1">Today: <span className="text-black/80 font-bold">₱{stats.todayProfit.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</span></p>
             )}
           </div>
           <div className="flex items-center gap-3">
             {PeriodSelect}
             <Button onClick={() => setShowSettings(true)} variant="outline" size="sm"
-              className="h-9 gap-1.5 bg-white/10 border-white/20 text-white hover:bg-white/20">
+              className="h-9 gap-1.5 bg-black/10 border-black/20 text-black/80 hover:bg-black/20">
               <Settings className="h-4 w-4" /><span>Settings</span>
             </Button>
           </div>
