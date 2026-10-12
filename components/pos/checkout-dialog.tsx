@@ -567,7 +567,7 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
                 type="button"
                 variant={paymentMethod === "cash" ? "default" : "outline"}
                 className={`flex-col h-auto py-3 ${paymentMethod !== "cash" ? "bg-transparent" : ""}`}
-                onClick={() => { setPaymentMethod("cash"); setUtangWarnings([]); setUtangChecked(false) }}}
+                onClick={() => { setPaymentMethod("cash"); setUtangWarnings([]); setUtangChecked(false) }}
               >
                 <Banknote className="h-5 w-5 mb-1" />
                 <span className="text-xs">Cash</span>
@@ -576,7 +576,7 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
                 type="button"
                 variant={paymentMethod === "gcash" ? "default" : "outline"}
                 className={`flex-col h-auto py-3 ${paymentMethod !== "gcash" ? "bg-transparent" : ""}`}
-                onClick={() => { setPaymentMethod("gcash"); setUtangWarnings([]); setUtangChecked(false) }}}
+                onClick={() => { setPaymentMethod("gcash"); setUtangWarnings([]); setUtangChecked(false) }}
               >
                 <Wallet className="h-5 w-5 mb-1" />
                 <span className="text-xs">GCash</span>
@@ -585,7 +585,7 @@ export function CheckoutDialog({ cart, total, profit, onClose, onSuccess }: Chec
                 type="button"
                 variant={paymentMethod === "maya" ? "default" : "outline"}
                 className={`flex-col h-auto py-3 ${paymentMethod !== "maya" ? "bg-transparent" : ""}`}
-                onClick={() => { setPaymentMethod("maya"); setUtangWarnings([]); setUtangChecked(false) }}}
+                onClick={() => { setPaymentMethod("maya"); setUtangWarnings([]); setUtangChecked(false) }}
               >
                 <CreditCard className="h-5 w-5 mb-1" />
                 <span className="text-xs">Maya</span>
