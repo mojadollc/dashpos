@@ -402,7 +402,7 @@ export default function EWalletPage() {
       <div className="md:hidden -mx-4 -mt-4">
 
         {/* Hero gradient header */}
-        <div className="relative px-5 pt-6 pb-5" style={{ background: "linear-gradient(160deg, #92400e 0%, #b45309 40%, #d97706 100%)" }}>
+        <div className="relative px-5 pt-6 pb-5" style={{ background: "linear-gradient(160deg, #e65100 0%, #FF8F00 40%, #FBC02D 100%)" }}>
           <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "radial-gradient(circle at 80% 20%, #fff 0%, transparent 60%)" }} />
           <p className="text-white/60 text-[11px] font-bold uppercase tracking-widest mb-1">{periodLabel} Commission</p>
           <p className="text-white text-[36px] font-black tracking-tight leading-none mb-4">
@@ -526,7 +526,7 @@ export default function EWalletPage() {
       <div className="hidden md:block space-y-5">
 
         {/* Hero banner */}
-        <div className="rounded-3xl px-8 py-6 flex items-center justify-between" style={{ background: "linear-gradient(135deg, #92400e 0%, #b45309 50%, #d97706 100%)" }}>
+        <div className="rounded-3xl px-8 py-6 flex items-center justify-between" style={{ background: "linear-gradient(135deg, #e65100 0%, #FF8F00 50%, #FBC02D 100%)" }}>
           <div>
             <p className="text-white/60 text-xs font-bold uppercase tracking-widest mb-1">{periodLabel} Commission Earned</p>
             <p className="text-white text-4xl font-black tracking-tight">₱{stats.totalProfit.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p>
