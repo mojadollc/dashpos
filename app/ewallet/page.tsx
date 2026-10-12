@@ -402,7 +402,7 @@ export default function EWalletPage() {
       <div className="md:hidden -mx-4 -mt-4">
 
         {/* Hero gradient header */}
-        <div className="relative px-5 pt-6 pb-8" style={{ background: "linear-gradient(160deg, #0d47a1 0%, #1565c0 40%, #1976d2 100%)" }}>
+        <div className="relative px-5 pt-6 pb-5" style={{ background: "linear-gradient(160deg, #0d47a1 0%, #1565c0 40%, #1976d2 100%)" }}>
           <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "radial-gradient(circle at 80% 20%, #fff 0%, transparent 60%)" }} />
           <p className="text-white/60 text-[11px] font-bold uppercase tracking-widest mb-1">{periodLabel} Commission</p>
           <p className="text-white text-[36px] font-black tracking-tight leading-none mb-4">
@@ -438,7 +438,7 @@ export default function EWalletPage() {
         </div>
 
         {/* Service buttons — circle style */}
-        <div className="mx-4 -mt-5 mb-4 grid grid-cols-4 gap-3">
+        <div className="mx-4 mt-4 mb-4 grid grid-cols-4 gap-3">
           {/* Cash In/Out */}
           <button onClick={() => setActiveSheet("cashin")} className="flex flex-col items-center gap-2 active:scale-95 transition-transform">
             <div className="w-14 h-14 rounded-full bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/30">
