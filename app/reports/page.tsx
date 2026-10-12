@@ -548,7 +548,7 @@ export default function ReportsPage() {
           </div>
         )}
         {/* Today's Performance Card */}
-        <div className="rounded-3xl overflow-hidden shadow-lg" style={{ background: "linear-gradient(160deg, #0d47a1 0%, #1565c0 40%, #1976d2 100%)" }}>
+        <div className="rounded-3xl overflow-hidden shadow-lg" style={{ background: "linear-gradient(160deg, #92400e 0%, #b45309 40%, #d97706 100%)" }}>
           <div className="px-5 pt-5 pb-4">
             <div className="flex items-center gap-2 mb-1">
               <Activity className="h-4 w-4 text-white/70" />
@@ -754,7 +754,7 @@ export default function ReportsPage() {
       {/* Desktop View */}
       <div className="hidden md:block">
         {/* Today's Sales */}
-        <div className="mb-4 rounded-3xl overflow-hidden shadow-lg" style={{ background: "linear-gradient(135deg, #0d47a1 0%, #1565c0 50%, #1976d2 100%)" }}>
+        <div className="mb-4 rounded-3xl overflow-hidden shadow-lg" style={{ background: "linear-gradient(135deg, #92400e 0%, #b45309 50%, #d97706 100%)" }}>
           <div className="px-8 py-5">
             <div className="flex items-center justify-between mb-1">
               <div className="flex items-center gap-2">
