@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react"
 import { Cigarette, TrendingUp, Package, DollarSign, Loader2 } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getStoreId } from "@/lib/store-id"
+import { toPHDateString } from "@/lib/ph-time"
 
 interface TobaccoRow {
   productId: string
@@ -45,7 +46,8 @@ let _cache: Record<string, TobaccoData> = {}
 
 function cacheKey(storeId: string, dateRange?: { from: Date; to: Date }): string {
   if (!dateRange) return storeId
-  return `${storeId}_${dateRange.from.toISOString().substring(0, 10)}_${dateRange.to.toISOString().substring(0, 10)}`
+  // Use PH date string so the key matches what the API actually queries
+  return `${storeId}_${toPHDateString(dateRange.from)}_${toPHDateString(dateRange.to)}`
 }
 
 function fmt(n: number) {
@@ -150,8 +152,9 @@ export function TobaccoReport({ dateRange, isLoading: parentLoading }: Props) {
     setFetching(true)
 
     const params = new URLSearchParams({ storeId })
-    if (dateRange?.from) params.set("from", dateRange.from.toISOString().substring(0, 10))
-    if (dateRange?.to)   params.set("to",   dateRange.to.toISOString().substring(0, 10))
+    // Always send PH date strings so the API date filter aligns with Manila timezone
+    if (dateRange?.from) params.set("from", toPHDateString(dateRange.from))
+    if (dateRange?.to)   params.set("to",   toPHDateString(dateRange.to))
 
     fetch(`/api/reports/tobacco?${params}`, { signal: controller.signal })
       .then(r => {

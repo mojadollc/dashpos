@@ -25,9 +25,11 @@ function yearRange(year: number) {
 
 // Helper: yesterday start/end anchored to PH timezone
 function yesterdayPH() {
-  const todayPH = todayStartPH()
-  const yStart = new Date(todayPH.getTime() - 24 * 60 * 60 * 1000)
-  const yEnd   = new Date(yStart.getTime() + 24 * 60 * 60 * 1000 - 1)
+  const todayPHStr = toPHDateString()                          // "YYYY-MM-DD" in Manila
+  const todayPH    = new Date(`${todayPHStr}T00:00:00+08:00`)  // midnight Manila today
+  const yStart     = new Date(todayPH.getTime() - 24 * 60 * 60 * 1000)  // midnight Manila yesterday
+  const yDateStr   = toPHDateString(yStart)
+  const yEnd       = new Date(`${yDateStr}T23:59:59.999+08:00`) // 23:59:59.999 Manila yesterday
   return { from: yStart, to: yEnd }
 }
 
