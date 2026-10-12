@@ -346,30 +346,31 @@ export default function ELoadPage() {
     const netColor = NETWORK_COLORS[selectedNetwork] || "#6366F1"
     return (
       <div className="min-h-screen bg-gray-50 flex flex-col">
-        {/* Header */}
-        <div className="bg-white shadow-sm px-4 py-3 flex items-center justify-between sticky top-0 z-20">
-          <button onClick={() => router.push("/ewallet")} className="flex items-center gap-1 text-sm font-medium px-3 py-1.5 rounded-xl transition-all active:scale-95" style={{ color: "#6366F1", backgroundColor: "#EEF2FF" }}>
-            <ChevronLeft className="h-5 w-5" /> Back
-          </button>
-          <div className="text-center">
-            <p className="font-bold text-gray-800 text-lg">E-Load</p>
-            <p className="text-[10px] text-gray-400">{storeName.current}</p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => loadSkus(true)}
-              disabled={loading}
-              className="p-1.5 rounded-full bg-gray-100 active:bg-gray-200 transition-colors"
-              title="Refresh SKUs from Gbits"
-            >
-              <RefreshCw className={`h-4 w-4 text-gray-500 ${loading ? "animate-spin" : ""}`} />
-            </button>
-            {walletBalance != null ? (
-              <div className="bg-indigo-50 border border-indigo-200 rounded-xl px-2.5 py-1">
-                <p className="text-[9px] text-indigo-400 font-semibold uppercase tracking-wide">E-Load Balance</p>
-                <p className="text-sm font-black text-indigo-700">₱{walletBalance.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-              </div>
-            ) : <div className="w-14" />}
+        {/* GCash-style hero header */}
+        <div className="sticky top-0 z-20" style={{ background: "linear-gradient(160deg, #4f46e5 0%, #6d28d9 60%, #7c3aed 100%)" }}>
+          <div className="px-4 pt-3 pb-5">
+            <div className="flex items-center justify-between mb-4">
+              <button onClick={() => router.push("/ewallet")}
+                className="flex items-center gap-1 text-sm font-bold text-white/80 active:text-white transition-colors">
+                <ChevronLeft className="h-5 w-5" /> Back
+              </button>
+              <p className="font-black text-white text-base">E-Load</p>
+              <button onClick={() => loadSkus(true)} disabled={loading}
+                className="p-1.5 rounded-full bg-white/20 active:bg-white/30 transition-colors">
+                <RefreshCw className={`h-4 w-4 text-white ${loading ? "animate-spin" : ""}`} />
+              </button>
+            </div>
+            <div className="text-center">
+              <p className="text-white/60 text-[11px] font-bold uppercase tracking-widest mb-0.5">GBits E-Load Balance</p>
+              {walletBalance != null ? (
+                <p className="text-white text-[32px] font-black tracking-tight leading-none">
+                  ₱{walletBalance.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </p>
+              ) : (
+                <div className="h-8 w-36 bg-white/20 rounded-xl animate-pulse mx-auto" />
+              )}
+              <p className="text-white/40 text-[11px] mt-1">{storeName.current} · All Networks</p>
+            </div>
           </div>
         </div>
 

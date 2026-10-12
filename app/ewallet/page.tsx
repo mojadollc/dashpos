@@ -420,6 +420,21 @@ export default function EWalletPage() {
               </div>
             ))}
           </div>
+          {canUseELoad && (
+            <div className="mt-3 bg-white/10 rounded-2xl px-4 py-2.5 flex items-center justify-between backdrop-blur-sm">
+              <div className="flex items-center gap-2">
+                <Zap className="h-3.5 w-3.5 text-violet-300" />
+                <p className="text-white/60 text-[11px] font-bold uppercase tracking-widest">GBits E-Load Balance</p>
+              </div>
+              {gbitsBalanceLoading ? (
+                <div className="h-4 w-20 bg-white/20 rounded animate-pulse" />
+              ) : gbitsBalance != null ? (
+                <p className="text-white font-black text-[15px]">₱{gbitsBalance.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p>
+              ) : (
+                <p className="text-white/40 text-[12px]">Unavailable</p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Action buttons — floating card over hero */}
@@ -431,14 +446,13 @@ export default function EWalletPage() {
               </div>
               <span className="text-[11px] font-bold text-foreground">Cash In/Out</span>
             </button>
-            {canUseHitpay && (
-              <button onClick={() => setActiveSheet("hitpay")} className="flex flex-col items-center gap-2 active:scale-90 transition-transform">
-                <div className="w-14 h-14 rounded-2xl bg-rose-500 flex items-center justify-center shadow-lg shadow-rose-500/30">
-                  <Send className="h-6 w-6 text-white" />
-                </div>
-                <span className="text-[11px] font-bold text-foreground">Send</span>
-              </button>
-            )}
+            <div className="flex flex-col items-center gap-2 opacity-50 cursor-not-allowed">
+              <div className="w-14 h-14 rounded-2xl bg-slate-300 flex items-center justify-center">
+                <Send className="h-6 w-6 text-white" />
+              </div>
+              <span className="text-[11px] font-bold text-foreground">Send</span>
+              <span className="text-[9px] font-bold text-rose-400 -mt-1">Coming Soon</span>
+            </div>
             {canUseELoad && (
               <button onClick={() => router.push("/ewallet/load")} className="flex flex-col items-center gap-2 active:scale-90 transition-transform">
                 <div className="w-14 h-14 rounded-2xl bg-violet-600 flex items-center justify-center shadow-lg shadow-violet-500/30">
@@ -526,12 +540,10 @@ export default function EWalletPage() {
             className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-blue-600 text-white font-bold text-sm shadow-lg shadow-blue-500/25 hover:bg-blue-700 transition-colors">
             <ArrowDownToLine className="h-4 w-4" />Cash-In / Out
           </button>
-          {canUseHitpay && (
-            <button onClick={() => setActiveSheet("hitpay")}
-              className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-rose-500 text-white font-bold text-sm shadow-lg shadow-rose-500/25 hover:bg-rose-600 transition-colors">
-              <Send className="h-4 w-4" />Send Payout
-            </button>
-          )}
+          <div className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-slate-200 text-slate-400 font-bold text-sm cursor-not-allowed select-none">
+            <Send className="h-4 w-4" />Send Payout
+            <span className="text-[10px] font-bold text-rose-400 ml-1">Coming Soon</span>
+          </div>
           {canUseELoad && (
             <button onClick={() => router.push("/ewallet/load")}
               className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-violet-600 text-white font-bold text-sm shadow-lg shadow-violet-500/25 hover:bg-violet-700 transition-colors">
