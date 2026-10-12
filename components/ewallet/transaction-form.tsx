@@ -31,17 +31,12 @@ export function TransactionForm({ commissionSettings, onSuccess, defaultTab }: T
   const [cashoutForm, setCashoutForm] = useState(emptyForm)
   const [loadForm, setLoadForm] = useState(emptyForm)
 
-  const getCommissionRate = (type: "cashin" | "cashout", prov: "gcash" | "maya") => {
-    if (type === "cashin") return prov === "gcash" ? commissionSettings.gcashCashinRate : commissionSettings.mayaCashinRate
-    return prov === "gcash" ? commissionSettings.gcashCashoutRate : commissionSettings.mayaCashoutRate
-  }
+  const getCommissionRate = (_type: "cashin" | "cashout", _prov: "gcash" | "maya") => 0
 
   const getCharge = (form: { amount: string; charge: string }, type: "cashin" | "cashout" | "load") => {
-    const amt = parseFloat(form.amount) || 0
     const manual = parseFloat(form.charge)
     if (!isNaN(manual) && form.charge.trim() !== "") return manual
-    if (type === "load") return 0
-    return amt * getCommissionRate(type, provider)
+    return 0
   }
 
   const postTransaction = async (payload: object) => {
@@ -62,6 +57,9 @@ export function TransactionForm({ commissionSettings, onSuccess, defaultTab }: T
     if (!form.amount || isNaN(amount) || amount <= 0) {
       toast({ title: "Enter a valid amount", variant: "destructive" }); return
     }
+    if (type !== "load" && form.charge.trim() === "") {
+      toast({ title: "Charge fee is required", variant: "destructive" }); return
+    }
     if (!form.referenceNumber.trim()) {
       toast({ title: "Reference number is required", variant: "destructive" }); return
     }
@@ -79,11 +77,11 @@ export function TransactionForm({ commissionSettings, onSuccess, defaultTab }: T
   }
 
   const FormFields = ({ form, setForm, type }: { form: any; setForm: (f: any) => void; type: "cashin" | "cashout" | "load" }) => {
-    const amt = parseFloat(form.amount) || 0
-    const autoCharge = type === "load" ? 0 : amt * getCommissionRate(type, provider)
-    const manual = parseFloat(form.charge)
-    const finalCharge = (!isNaN(manual) && form.charge.trim() !== "") ? manual : autoCharge
+    const charge = parseFloat(form.charge)
+    const finalCharge = !isNaN(charge) && form.charge.trim() !== "" ? charge : null
     const tabColor = type === "cashin" ? "bg-blue-600" : type === "cashout" ? "bg-orange-500" : "bg-violet-600"
+    const chargeRequired = type !== "load"
+    const chargeValid = !chargeRequired || (form.charge.trim() !== "" && !isNaN(parseFloat(form.charge)))
 
     return (
       <div className="space-y-4 pt-4">
@@ -100,23 +98,26 @@ export function TransactionForm({ commissionSettings, onSuccess, defaultTab }: T
               required
             />
           </div>
-          {finalCharge > 0 && (
-            <p className="text-[12px] font-semibold text-green-600 mt-2">
-              Commission: ₱{finalCharge.toFixed(2)}
-            </p>
+          {finalCharge !== null && finalCharge > 0 && (
+            <p className="text-[12px] font-semibold text-green-600 mt-2">Commission: ₱{finalCharge.toFixed(2)}</p>
           )}
         </div>
 
-        {/* Charge override */}
+        {/* Charge fee — required for cashin/cashout */}
+        {chargeRequired && (
         <div>
-          <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">Charge / Fee (₱)</Label>
+          <Label className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
+            Charge / Fee (₱) <span className="text-red-500">*</span>
+          </Label>
           <Input
-            type="number" step="0.01" min="0" placeholder={autoCharge > 0 ? `Auto: ₱${autoCharge.toFixed(2)}` : "0.00"}
+            type="number" step="0.01" min="0" placeholder="Enter charge fee"
             value={form.charge}
             onChange={e => setForm({ ...form, charge: e.target.value })}
             className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1"
+            required
           />
         </div>
+        )}
 
         {/* Customer info */}
         <div className="grid grid-cols-2 gap-3">
@@ -142,7 +143,7 @@ export function TransactionForm({ commissionSettings, onSuccess, defaultTab }: T
             className="mt-1.5 h-11 rounded-xl bg-muted/40 border-0 focus-visible:ring-1" required />
         </div>
 
-        <button type="submit" disabled={isSubmitting}
+        <button type="submit" disabled={isSubmitting || !chargeValid}
           className={`w-full h-12 rounded-2xl text-white font-black text-[15px] ${tabColor} disabled:opacity-50 shadow-lg transition-all active:scale-[0.98]`}>
           {isSubmitting ? "Processing..." : type === "cashin" ? "Complete Cash-In" : type === "cashout" ? "Complete Cash-Out" : "Complete Load"}
         </button>
