@@ -437,77 +437,49 @@ export default function EWalletPage() {
           )}
         </div>
 
-        {/* Service cards */}
-        <div className="mx-4 -mt-5 mb-4 grid grid-cols-2 gap-3">
+        {/* Service buttons — circle style */}
+        <div className="mx-4 -mt-5 mb-4 grid grid-cols-4 gap-3">
           {/* Cash In/Out */}
-          <button
-            onClick={() => setActiveSheet("cashin")}
-            className="relative overflow-hidden rounded-3xl p-4 text-left active:scale-[0.97] transition-transform shadow-lg"
-            style={{ background: "linear-gradient(135deg, #1565c0 0%, #1976d2 100%)", boxShadow: "0 8px 24px rgba(21,101,192,0.35)" }}
-          >
-            <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center mb-3">
-              <ArrowDownToLine className="h-5 w-5 text-white" />
+          <button onClick={() => setActiveSheet("cashin")} className="flex flex-col items-center gap-2 active:scale-95 transition-transform">
+            <div className="w-14 h-14 rounded-full bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-500/30">
+              <ArrowDownToLine className="h-6 w-6 text-white" />
             </div>
-            <p className="text-white font-black text-[15px] leading-tight">Cash In / Out</p>
-            <p className="text-white/60 text-[11px] font-medium mt-0.5">GCash · Maya</p>
-            <div className="absolute -right-3 -bottom-3 w-16 h-16 rounded-full bg-white/10" />
+            <span className="text-[11px] font-bold text-foreground text-center leading-tight">Cash In/Out</span>
           </button>
 
           {/* Send — Coming Soon */}
-          <div
-            className="relative overflow-hidden rounded-3xl p-4 text-left opacity-60"
-            style={{ background: "linear-gradient(135deg, #64748b 0%, #94a3b8 100%)", boxShadow: "0 8px 24px rgba(100,116,139,0.20)" }}
-          >
-            <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center mb-3">
-              <Send className="h-5 w-5 text-white" />
+          <div className="flex flex-col items-center gap-2 opacity-50">
+            <div className="w-14 h-14 rounded-full bg-slate-400 flex items-center justify-center shadow-lg shadow-slate-400/20 relative">
+              <Send className="h-6 w-6 text-white" />
+              <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full">SOON</span>
             </div>
-            <p className="text-white font-black text-[15px] leading-tight">Send Payout</p>
-            <p className="text-white/60 text-[11px] font-medium mt-0.5">Xendit · Banks</p>
-            <span className="absolute top-3 right-3 bg-rose-500 text-white text-[9px] font-black px-2 py-0.5 rounded-full">SOON</span>
-            <div className="absolute -right-3 -bottom-3 w-16 h-16 rounded-full bg-white/10" />
+            <span className="text-[11px] font-bold text-foreground text-center leading-tight">Send</span>
           </div>
 
           {/* E-Load */}
           {canUseELoad ? (
-            <button
-              onClick={() => router.push("/ewallet/load")}
-              className="relative overflow-hidden rounded-3xl p-4 text-left active:scale-[0.97] transition-transform shadow-lg"
-              style={{ background: "linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%)", boxShadow: "0 8px 24px rgba(91,33,182,0.35)" }}
-            >
-              <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center mb-3">
-                <Zap className="h-5 w-5 text-white" />
+            <button onClick={() => router.push("/ewallet/load")} className="flex flex-col items-center gap-2 active:scale-95 transition-transform">
+              <div className="w-14 h-14 rounded-full bg-violet-600 flex items-center justify-center shadow-lg shadow-violet-500/30 relative">
+                <Zap className="h-6 w-6 text-white" />
+                <span className="absolute -top-1 -right-1 bg-green-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full">LIVE</span>
               </div>
-              <p className="text-white font-black text-[15px] leading-tight">E-Load</p>
-              <p className="text-white/60 text-[11px] font-medium mt-0.5">
-                {gbitsBalance != null ? `₱${gbitsBalance.toLocaleString("en-PH", { minimumFractionDigits: 2 })} bal.` : "All Networks"}
-              </p>
-              <div className="absolute top-2.5 right-2.5 bg-white/25 rounded-full px-1.5 py-0.5 text-[9px] font-black text-white tracking-wide">LIVE</div>
-              <div className="absolute -right-3 -bottom-3 w-16 h-16 rounded-full bg-white/10" />
+              <span className="text-[11px] font-bold text-foreground text-center leading-tight">E-Load</span>
             </button>
           ) : (
-            <div
-              className="relative overflow-hidden rounded-3xl p-4 opacity-40"
-              style={{ background: "linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%)" }}
-            >
-              <div className="w-10 h-10 rounded-2xl bg-white/20 flex items-center justify-center mb-3">
-                <Zap className="h-5 w-5 text-white" />
+            <div className="flex flex-col items-center gap-2 opacity-30">
+              <div className="w-14 h-14 rounded-full bg-violet-400 flex items-center justify-center">
+                <Zap className="h-6 w-6 text-white" />
               </div>
-              <p className="text-white font-black text-[15px]">E-Load</p>
-              <p className="text-white/60 text-[11px] mt-0.5">Not available</p>
+              <span className="text-[11px] font-bold text-foreground text-center leading-tight">E-Load</span>
             </div>
           )}
 
-          {/* Settings */}
-          <button
-            onClick={() => setShowSettings(true)}
-            className="relative overflow-hidden rounded-3xl p-4 text-left active:scale-[0.97] transition-transform bg-white shadow-sm border border-border/20"
-          >
-            <div className="w-10 h-10 rounded-2xl bg-slate-100 flex items-center justify-center mb-3">
-              <Settings className="h-5 w-5 text-slate-500" />
+          {/* History shortcut */}
+          <button onClick={() => {}} className="flex flex-col items-center gap-2 active:scale-95 transition-transform">
+            <div className="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center shadow-sm">
+              <History className="h-6 w-6 text-slate-500" />
             </div>
-            <p className="text-foreground font-black text-[15px] leading-tight">Settings</p>
-            <p className="text-muted-foreground text-[11px] font-medium mt-0.5">Commission rates</p>
-            <div className="absolute -right-3 -bottom-3 w-16 h-16 rounded-full bg-slate-50" />
+            <span className="text-[11px] font-bold text-foreground text-center leading-tight">History</span>
           </button>
         </div>
 
