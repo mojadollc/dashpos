@@ -97,10 +97,27 @@ async function saveBalanceToDB(storeId: string, balance: number) {
 }
 
 async function fetchGbitsBalance(): Promise<number | null> {
-  // GBits has no dedicated balance endpoint (all return errorCode 4).
-  // Balance is only available in the buy transaction response (content.balance).
-  // This function intentionally returns null — balance is set from buy responses only.
-  return null
+  try {
+    // Try known GBits balance endpoints
+    for (const path of [
+      `/wallet/balance/${GBITS_BUSINESS_ID}`,
+      `/account/balance`,
+      `/balance/${GBITS_BUSINESS_ID}`,
+      `/eload/balance/${GBITS_BUSINESS_ID}`,
+    ]) {
+      const data = await gbitsGet(path)
+      if (data.errorCode === 0) {
+        const bal = data.content?.balance ?? data.content?.walletBalance ?? data.content?.remainingBalance ?? data.balance ?? null
+        if (bal != null) {
+          console.log(`[eload] live balance from ${path}:`, bal)
+          return Number(bal)
+        }
+      }
+    }
+    return null
+  } catch {
+    return null
+  }
 }
 
 // SKU cache: avoid hitting Gbits on every page load
@@ -169,6 +186,12 @@ export async function GET(req: NextRequest) {
     }
 
     if (action === "balance") {
+      const liveBalance = await fetchGbitsBalance()
+      if (liveBalance != null) {
+        await saveBalanceToDB(storeId, liveBalance)
+        return NextResponse.json({ balance: liveBalance })
+      }
+      // Fall back to last known balance from DB
       const settings = await prisma.commissionSettings.findUnique({ where: { storeId } })
       return NextResponse.json({ balance: settings?.gbitsBalance ?? null })
     }
