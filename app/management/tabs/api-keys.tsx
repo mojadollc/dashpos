@@ -133,7 +133,7 @@ export function ApiKeysTab() {
       if (!res.ok) throw new Error()
       setSaved(s => ({ ...s, [sectionId]: true }))
       setTimeout(() => setSaved(s => ({ ...s, [sectionId]: false })), 3000)
-      toast({ title: "Keys saved", description: "Restart the server to apply changes." })
+      toast({ title: "✅ Keys saved", description: "Keys saved permanently. No restart needed." })
     } catch {
       toast({ title: "Failed to save", variant: "destructive" })
     } finally {
@@ -295,11 +295,11 @@ export function ApiKeysTab() {
       })}
 
       {/* Info banner */}
-      <div className="bg-amber-50 border border-amber-200 rounded-xl px-5 py-4 flex gap-3">
-        <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-        <div className="text-xs text-amber-800 space-y-1">
-          <p className="font-semibold">Important: Server restart required</p>
-          <p>API keys saved here update the runtime config. For permanent changes, also update your <code className="bg-amber-100 px-1 rounded">.env</code> file and redeploy.</p>
+      <div className="bg-blue-50 border border-blue-200 rounded-xl px-5 py-4 flex gap-3">
+        <AlertCircle className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" />
+        <div className="text-xs text-blue-800 space-y-1">
+          <p className="font-semibold">Keys are saved permanently</p>
+          <p>Changes are written directly to the <code className="bg-blue-100 px-1 rounded">.env</code> file and take effect immediately — no server restart required.</p>
         </div>
       </div>
     </div>
