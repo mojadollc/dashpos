@@ -624,13 +624,13 @@ export default function EWalletPage() {
             <span className="text-[11px] font-bold text-foreground text-center leading-tight">Cash In/Out</span>
           </button>
 
-                    {/* Send */}
-          <button onClick={() => setActiveSheet("send")} className="flex flex-col items-center gap-2 active:scale-95 transition-transform">
-            <div className="w-14 h-14 rounded-full bg-rose-500 flex items-center justify-center shadow-lg shadow-rose-500/30">
+                    {/* Send — temporarily disabled */}
+          <div className="flex flex-col items-center gap-2 opacity-30 cursor-not-allowed">
+            <div className="w-14 h-14 rounded-full bg-rose-400 flex items-center justify-center">
               <Send className="h-6 w-6 text-white" />
             </div>
             <span className="text-[11px] font-bold text-foreground text-center leading-tight">Send</span>
-          </button>
+          </div>
 
           {/* E-Load */}
           {canUseELoad ? (
@@ -745,10 +745,7 @@ export default function EWalletPage() {
             className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-blue-600 text-white font-bold text-sm shadow-lg shadow-blue-500/25 hover:bg-blue-700 transition-colors">
             <ArrowDownToLine className="h-4 w-4" />Cash-In / Out
           </button>
-          <button onClick={() => setActiveSheet("send")}
-            className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-rose-500 text-white font-bold text-sm shadow-lg shadow-rose-500/25 hover:bg-rose-600 transition-colors">
-            <Send className="h-4 w-4" />Send Funds
-          </button>
+          {/* Send Funds — temporarily disabled */}
           {canUseELoad && (
             <button onClick={() => router.push("/ewallet/load")}
               className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-violet-600 text-white font-bold text-sm shadow-lg shadow-violet-500/25 hover:bg-violet-700 transition-colors">
