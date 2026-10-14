@@ -13,6 +13,8 @@ import {
   Smartphone,
   Send,
   RefreshCw,
+  QrCode,
+  ScanLine,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -28,82 +30,91 @@ import type { EWalletTransaction, CommissionSettings } from "@/lib/types"
 const ELOAD_STORE_ID = "8807" // kept for reference, no longer used as gate
 
 type Period = "today" | "week" | "month" | "all"
-type ActiveSheet = "none" | "cashin" | "cashout" | "hitpay"
+type ActiveSheet = "none" | "cashin" | "cashout" | "send"
 
-const HITPAY_CHANNELS = [
-  { value: "gcash",     label: "GCash",      emoji: "📱" },
-  { value: "paymaya",   label: "Maya",       emoji: "💳" },
-  { value: "shopeepay", label: "ShopeePay",  emoji: "🛍️" },
-  { value: "grabpay",   label: "GrabPay",    emoji: "🚗" },
-  { value: "bpi",       label: "BPI",        emoji: "🏦" },
-  { value: "unionbank", label: "UnionBank",  emoji: "🏦" },
-  { value: "bdo",       label: "BDO",        emoji: "🏦" },
-  { value: "metrobank", label: "Metrobank",  emoji: "🏦" },
-  { value: "chinabank", label: "China Bank", emoji: "🏦" },
-  { value: "rcbc",      label: "RCBC",       emoji: "🏦" },
-  { value: "landbank",  label: "Landbank",   emoji: "🏦" },
-  { value: "pnb",       label: "PNB",        emoji: "🏦" },
-  { value: "instapay",  label: "InstaPay",   emoji: "⚡" },
-  { value: "pesonet",   label: "PESONet",    emoji: "⚡" },
-]
-
-// ── Send Payout Sheet (isolated so typing never re-renders parent) ──────────
-const DEFAULT_PAYOUT_CHANNELS = [
+const SEND_CHANNELS = [
   { id: "gcash",     label: "GCash",      type: "wallet", logo: "/wallets/gcash.svg",     color: "#007DFF" },
-  { id: "paymaya",   label: "Maya",       type: "wallet", logo: "/wallets/maya.svg",      color: "#00A651" },
+  { id: "maya",      label: "Maya",       type: "wallet", logo: "/wallets/maya.svg",      color: "#00A651" },
   { id: "shopeepay", label: "ShopeePay",  type: "wallet", logo: "/wallets/shopeepay.svg", color: "#EE4D2D" },
   { id: "bpi",       label: "BPI",        type: "bank",   logo: "/wallets/bpi.svg",       color: "#C8102E" },
   { id: "unionbank", label: "UnionBank",  type: "bank",   logo: "/wallets/unionbank.svg", color: "#003087" },
   { id: "chinabank", label: "China Bank", type: "bank",   logo: "/wallets/chinabank.svg", color: "#C8102E" },
-  { id: "rcbc",      label: "RCBC",       type: "bank",   logo: "/wallets/rcbc.svg",       color: "#003087" },
-  { id: "bdo",       label: "BDO",        type: "bank",   logo: null,                      color: "#003087" },
-  { id: "metrobank", label: "Metrobank",  type: "bank",   logo: null,                      color: "#003087" },
-  { id: "landbank",  label: "Landbank",   type: "bank",   logo: null,                      color: "#006400" },
-  { id: "pnb",       label: "PNB",        type: "bank",   logo: null,                      color: "#003087" },
+  { id: "rcbc",      label: "RCBC",       type: "bank",   logo: "/wallets/rcbc.svg",      color: "#003087" },
+  { id: "bdo",       label: "BDO",        type: "bank",   logo: null,                     color: "#003087" },
+  { id: "metrobank", label: "Metrobank",  type: "bank",   logo: null,                     color: "#003087" },
+  { id: "landbank",  label: "Landbank",   type: "bank",   logo: null,                     color: "#006400" },
+  { id: "pnb",       label: "PNB",        type: "bank",   logo: null,                     color: "#003087" },
 ]
 
 const SendPayoutSheet = memo(function SendPayoutSheet({
-  open, onClose, onPayoutSuccess,
-}: { open: boolean; onClose: () => void; onPayoutSuccess: () => void }) {
+  open, onClose, onSuccess,
+}: { open: boolean; onClose: () => void; onSuccess: () => void }) {
+  const [tab, setTab]         = useState<"manual" | "qr">("manual")
   const [channel, setChannel] = useState("gcash")
   const [account, setAccount] = useState("")
-  const [name, setName] = useState("")
-  const [amount, setAmount] = useState("")
+  const [name, setName]       = useState("")
+  const [amount, setAmount]   = useState("")
   const [purpose, setPurpose] = useState("")
   const [loading, setLoading] = useState(false)
-  const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null)
-  const [channels, setChannels] = useState(DEFAULT_PAYOUT_CHANNELS)
+  const [result, setResult]   = useState<{ ok: boolean; msg: string } | null>(null)
+  // QR scan state
+  const [qrInput, setQrInput]     = useState("")
+  const [qrParsed, setQrParsed]   = useState<{ channel: string; accountNumber: string; name?: string } | null>(null)
+  const [qrAmount, setQrAmount]   = useState("")
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const streamRef = useRef<MediaStream | null>(null)
+  const [scanning, setScanning]   = useState(false)
+  const [cameraErr, setCameraErr] = useState("")
 
   useEffect(() => {
-    fetch("/api/hitpay/channels")
-      .then(r => r.json())
-      .then(d => { if (d.channels?.length) setChannels(d.channels) })
-      .catch(() => {})
-  }, [])
-
-  useEffect(() => {
-    if (!open) { setAccount(""); setName(""); setAmount(""); setPurpose(""); setResult(null) }
+    if (!open) {
+      setAccount(""); setName(""); setAmount(""); setPurpose(""); setResult(null)
+      setQrInput(""); setQrParsed(null); setQrAmount(""); setTab("manual")
+      stopCamera()
+    }
   }, [open])
 
-  const selectedType = channels.find(c => c.id === channel)?.type ?? "wallet"
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach(t => t.stop())
+    streamRef.current = null
+    setScanning(false)
+  }
 
-  const handleSend = async () => {
-    if (!channel || !account || !amount) return
-    setLoading(true)
-    setResult(null)
+  const startCamera = async () => {
+    setCameraErr("")
     try {
-      const res = await fetch("/api/hitpay/payout", {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+      streamRef.current = stream
+      if (videoRef.current) videoRef.current.srcObject = stream
+      setScanning(true)
+    } catch {
+      setCameraErr("Camera access denied. Please paste the QR data manually.")
+    }
+  }
+
+  // Parse QRPh from pasted text (camera decode requires a library; we support paste for now)
+  const handleQrPaste = (raw: string) => {
+    setQrInput(raw)
+    const parsed = parseQRPhClient(raw)
+    setQrParsed(parsed)
+  }
+
+  const selectedType = SEND_CHANNELS.find(c => c.id === channel)?.type ?? "wallet"
+
+  const doSend = async (payload: object) => {
+    setLoading(true); setResult(null)
+    try {
+      const res = await fetch("/api/paymongo/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channel, accountNumber: account, accountName: name, amount: parseFloat(amount), purpose: purpose || "Cash-in payout" }),
+        body: JSON.stringify(payload),
       })
       const data = await res.json()
       if (res.ok) {
-        setResult({ ok: true, msg: "Payout sent successfully!" })
-        setAccount(""); setName(""); setAmount(""); setPurpose("")
-        onPayoutSuccess()
+        setResult({ ok: true, msg: "Funds sent successfully via PayMongo!" })
+        onSuccess()
       } else {
-        setResult({ ok: false, msg: data.error ?? data.raw ?? "Payout failed" })
+        setResult({ ok: false, msg: data.error ?? "Send failed" })
       }
     } catch {
       setResult({ ok: false, msg: "Network error. Please try again." })
@@ -112,105 +123,197 @@ const SendPayoutSheet = memo(function SendPayoutSheet({
     }
   }
 
+  const handleManualSend = () => {
+    if (!channel || !account || !amount) return
+    doSend({ channel, accountNumber: account, accountName: name, amount: parseFloat(amount), purpose: purpose || "Send funds" })
+  }
+
+  const handleQrSend = () => {
+    if (!qrParsed || !qrAmount) return
+    doSend({ qrData: qrInput, amount: parseFloat(qrAmount), purpose: "QRPh send" })
+  }
+
   return (
-    <BottomSheet open={open} onClose={onClose} title="Send to Any e-wallets" description="Select a channel and fill in the details">
-      <div className="space-y-5 pt-2">
-        <div>
-          <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2">Select Channel</p>
-          <div className="grid grid-cols-4 gap-2">
-            {channels.map(ch => (
-              <button key={ch.id} onPointerDown={() => setChannel(ch.id)}
-                className={`flex flex-col items-center justify-center gap-1.5 py-3 px-1 rounded-2xl border-2 transition-colors ${
-                  channel === ch.id ? "border-rose-500 bg-rose-50 shadow-md" : "border-transparent bg-muted/40"
-                }`}>
-                {ch.logo ? (
-                  <img src={ch.logo} alt={ch.label} className="w-8 h-8 rounded-xl object-contain"
-                    onError={e => { (e.target as HTMLImageElement).style.display = "none" }} />
-                ) : (
-                  <div className="w-8 h-8 rounded-xl flex items-center justify-center text-white text-[11px] font-black" style={{ background: ch.color }}>
-                    {ch.label.slice(0, 2)}
+    <BottomSheet open={open} onClose={onClose} title="Send Funds" description="Send to e-wallet or bank via PayMongo">
+      <div className="space-y-4 pt-2">
+        {/* Tab switcher */}
+        <div className="flex gap-2 p-1 bg-muted/50 rounded-2xl">
+          {(["manual", "qr"] as const).map(t => (
+            <button key={t} onClick={() => { setTab(t); setResult(null) }}
+              className={`flex-1 h-10 rounded-xl text-[13px] font-black flex items-center justify-center gap-1.5 transition-all ${
+                tab === t ? "bg-rose-500 text-white shadow-md" : "text-muted-foreground"
+              }`}>
+              {t === "manual" ? <><Send className="h-3.5 w-3.5" />Send Funds</> : <><QrCode className="h-3.5 w-3.5" />Scan QR</>}
+            </button>
+          ))}
+        </div>
+
+        {tab === "manual" && (
+          <>
+            {/* Channel grid */}
+            <div>
+              <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2">Select Channel</p>
+              <div className="grid grid-cols-4 gap-2">
+                {SEND_CHANNELS.map(ch => (
+                  <button key={ch.id} onPointerDown={() => setChannel(ch.id)}
+                    className={`flex flex-col items-center justify-center gap-1.5 py-3 px-1 rounded-2xl border-2 transition-colors ${
+                      channel === ch.id ? "border-rose-500 bg-rose-50 shadow-md" : "border-transparent bg-muted/40"
+                    }`}>
+                    {ch.logo ? (
+                      <img src={ch.logo} alt={ch.label} className="w-8 h-8 rounded-xl object-contain"
+                        onError={e => { (e.target as HTMLImageElement).style.display = "none" }} />
+                    ) : (
+                      <div className="w-8 h-8 rounded-xl flex items-center justify-center text-white text-[11px] font-black" style={{ background: ch.color }}>
+                        {ch.label.slice(0, 2)}
+                      </div>
+                    )}
+                    <span className={`text-[10px] font-semibold text-center leading-tight ${
+                      channel === ch.id ? "text-rose-600" : "text-foreground"
+                    }`}>{ch.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[12px] font-bold text-foreground mb-1.5 block">
+                {selectedType === "wallet" ? "📱 Mobile Number" : "🏦 Account Number"}
+              </label>
+              <input type={selectedType === "wallet" ? "tel" : "text"} inputMode="numeric"
+                value={account} onChange={e => setAccount(e.target.value)}
+                placeholder={selectedType === "wallet" ? "09XXXXXXXXX" : "Enter account number"}
+                maxLength={selectedType === "wallet" ? 11 : undefined}
+                className="w-full h-12 rounded-2xl border border-border bg-muted/30 px-4 text-[15px] font-medium focus:outline-none focus:ring-2 focus:ring-rose-400 focus:bg-white" />
+              {selectedType === "wallet" && account.length > 0 && account.length < 11 && (
+                <p className="text-[11px] text-muted-foreground mt-1 ml-1">{account.length}/11 digits</p>
+              )}
+            </div>
+
+            <div>
+              <label className="text-[12px] font-bold text-foreground mb-1.5 block">👤 Account Name</label>
+              <input type="text" value={name} onChange={e => setName(e.target.value)}
+                placeholder={selectedType === "wallet" ? "Customer name (optional)" : "Full name on account"}
+                className="w-full h-12 rounded-2xl border border-border bg-muted/30 px-4 text-[15px] font-medium focus:outline-none focus:ring-2 focus:ring-rose-400 focus:bg-white" />
+            </div>
+
+            <div>
+              <label className="text-[12px] font-bold text-foreground mb-1.5 block">Amount</label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[18px] font-black text-muted-foreground">₱</span>
+                <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" min="1"
+                  className="w-full h-14 rounded-2xl border border-border bg-muted/30 pl-9 pr-4 text-[22px] font-black focus:outline-none focus:ring-2 focus:ring-rose-400 focus:bg-white" />
+              </div>
+            </div>
+
+            {result && (
+              <div className={`flex items-center gap-3 rounded-2xl px-4 py-3.5 text-[13px] font-semibold ${
+                result.ok ? "bg-green-50 border border-green-200 text-green-700" : "bg-red-50 border border-red-200 text-red-700"
+              }`}>
+                <span className="text-xl">{result.ok ? "✅" : "❌"}</span>{result.msg}
+              </div>
+            )}
+
+            <button onClick={handleManualSend}
+              disabled={loading || !account || !amount || !channel || (selectedType === "wallet" && account.length !== 11) || (selectedType === "bank" && !name)}
+              className="w-full h-14 rounded-2xl bg-rose-500 text-white font-black text-[16px] flex items-center justify-center gap-2 disabled:opacity-40 shadow-lg shadow-rose-500/30">
+              {loading ? <span className="animate-pulse">Sending...</span> : <><Send className="h-5 w-5" />Send ₱{amount || "0"}</>}
+            </button>
+          </>
+        )}
+
+        {tab === "qr" && (
+          <>
+            <div className="rounded-2xl bg-muted/40 p-4 space-y-3">
+              <p className="text-[12px] font-bold text-foreground flex items-center gap-1.5">
+                <ScanLine className="h-4 w-4 text-rose-500" />Scan QRPh Code
+              </p>
+              {/* Camera preview */}
+              <div className="relative w-full aspect-square rounded-2xl overflow-hidden bg-black">
+                <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+                {!scanning && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
+                    <QrCode className="h-12 w-12 text-white/40" />
+                    <button onClick={startCamera}
+                      className="px-5 py-2.5 rounded-2xl bg-rose-500 text-white font-bold text-[13px]">
+                      Open Camera
+                    </button>
+                    {cameraErr && <p className="text-[11px] text-red-400 text-center px-4">{cameraErr}</p>}
                   </div>
                 )}
-                <span className={`text-[10px] font-semibold text-center leading-tight ${
-                  channel === ch.id ? "text-rose-600" : "text-foreground"
-                }`}>{ch.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {selectedType === "bank" && (
-          <div>
-            <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mb-2">Payment Rail</p>
-            <div className="grid grid-cols-2 gap-2">
-              {["instapay", "pesonet"].map(rail => (
-                <button key={rail} onPointerDown={() => setPurpose(rail)}
-                  className={`py-3 rounded-2xl border-2 text-[13px] font-bold transition-colors ${
-                    purpose === rail ? "border-rose-500 bg-rose-50 text-rose-600" : "border-transparent bg-muted/40 text-foreground"
-                  }`}>
-                  {rail === "instapay" ? "⚡ InstaPay" : "🏦 PESONet"}
-                </button>
-              ))}
+                {scanning && (
+                  <button onClick={stopCamera}
+                    className="absolute top-2 right-2 px-3 py-1.5 rounded-xl bg-black/60 text-white text-[11px] font-bold">
+                    Stop
+                  </button>
+                )}
+              </div>
+              <p className="text-[11px] text-muted-foreground text-center">— or paste QR data manually —</p>
+              <textarea value={qrInput} onChange={e => handleQrPaste(e.target.value)}
+                placeholder="Paste QRPh string here..."
+                rows={3}
+                className="w-full rounded-2xl border border-border bg-white px-4 py-3 text-[12px] font-mono focus:outline-none focus:ring-2 focus:ring-rose-400 resize-none" />
             </div>
-          </div>
+
+            {qrParsed && (
+              <div className="rounded-2xl bg-green-50 border border-green-200 px-4 py-3 space-y-1">
+                <p className="text-[11px] font-bold text-green-700 uppercase tracking-widest">QR Detected</p>
+                <p className="text-[13px] font-semibold text-green-800">
+                  {SEND_CHANNELS.find(c => c.id === qrParsed.channel)?.label ?? qrParsed.channel} · {qrParsed.accountNumber}
+                </p>
+                {qrParsed.name && <p className="text-[12px] text-green-700">{qrParsed.name}</p>}
+              </div>
+            )}
+
+            {qrParsed && (
+              <div>
+                <label className="text-[12px] font-bold text-foreground mb-1.5 block">Amount to Send</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[18px] font-black text-muted-foreground">₱</span>
+                  <input type="number" value={qrAmount} onChange={e => setQrAmount(e.target.value)} placeholder="0.00" min="1"
+                    className="w-full h-14 rounded-2xl border border-border bg-muted/30 pl-9 pr-4 text-[22px] font-black focus:outline-none focus:ring-2 focus:ring-rose-400 focus:bg-white" />
+                </div>
+              </div>
+            )}
+
+            {result && (
+              <div className={`flex items-center gap-3 rounded-2xl px-4 py-3.5 text-[13px] font-semibold ${
+                result.ok ? "bg-green-50 border border-green-200 text-green-700" : "bg-red-50 border border-red-200 text-red-700"
+              }`}>
+                <span className="text-xl">{result.ok ? "✅" : "❌"}</span>{result.msg}
+              </div>
+            )}
+
+            <button onClick={handleQrSend} disabled={loading || !qrParsed || !qrAmount}
+              className="w-full h-14 rounded-2xl bg-rose-500 text-white font-black text-[16px] flex items-center justify-center gap-2 disabled:opacity-40 shadow-lg shadow-rose-500/30">
+              {loading ? <span className="animate-pulse">Sending...</span> : <><Send className="h-5 w-5" />Send ₱{qrAmount || "0"}</>}
+            </button>
+          </>
         )}
-
-        <div>
-          <label className="text-[12px] font-bold text-foreground mb-1.5 block">
-            {selectedType === "wallet" ? "📱 Mobile Number" : "🏦 Account Number"}
-          </label>
-          <input
-            type={selectedType === "wallet" ? "tel" : "text"}
-            inputMode="numeric"
-            value={account}
-            onChange={e => setAccount(e.target.value)}
-            placeholder={selectedType === "wallet" ? "09XXXXXXXXX" : "Enter account number"}
-            maxLength={selectedType === "wallet" ? 11 : undefined}
-            className="w-full h-12 rounded-2xl border border-border bg-muted/30 px-4 text-[15px] font-medium focus:outline-none focus:ring-2 focus:ring-rose-400 focus:bg-white"
-          />
-          {selectedType === "wallet" && account.length > 0 && account.length < 11 && (
-            <p className="text-[11px] text-muted-foreground mt-1 ml-1">{account.length}/11 digits</p>
-          )}
-        </div>
-
-        <div>
-          <label className="text-[12px] font-bold text-foreground mb-1.5 block">
-            {selectedType === "wallet" ? "👤 Account Name (optional)" : "👤 Account Name"}
-          </label>
-          <input type="text" value={name} onChange={e => setName(e.target.value)}
-            placeholder={selectedType === "wallet" ? "Customer name" : "Full name on account"}
-            className="w-full h-12 rounded-2xl border border-border bg-muted/30 px-4 text-[15px] font-medium focus:outline-none focus:ring-2 focus:ring-rose-400 focus:bg-white" />
-        </div>
-
-        <div>
-          <label className="text-[12px] font-bold text-foreground mb-1.5 block">Amount</label>
-          <div className="relative">
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[18px] font-black text-muted-foreground">₱</span>
-            <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00" min="1"
-              className="w-full h-14 rounded-2xl border border-border bg-muted/30 pl-9 pr-4 text-[22px] font-black focus:outline-none focus:ring-2 focus:ring-rose-400 focus:bg-white" />
-          </div>
-        </div>
-
-        {result && (
-          <div className={`flex items-center gap-3 rounded-2xl px-4 py-3.5 text-[13px] font-semibold ${
-            result.ok ? "bg-green-50 border border-green-200 text-green-700" : "bg-red-50 border border-red-200 text-red-700"
-          }`}>
-            <span className="text-xl">{result.ok ? "✅" : "❌"}</span>
-            {result.msg}
-          </div>
-        )}
-
-        <button
-          onClick={handleSend}
-          disabled={loading || !account || !amount || !channel || (selectedType === "wallet" && account.length !== 11) || (selectedType === "bank" && !name)}
-          className="w-full h-14 rounded-2xl bg-rose-500 text-white font-black text-[16px] flex items-center justify-center gap-2 disabled:opacity-40 shadow-lg shadow-rose-500/30">
-          {loading ? <span className="animate-pulse">Sending...</span> : <><Send className="h-5 w-5" /> Send ₱{amount || "0"}</>}
-        </button>
         <div className="h-4" />
       </div>
     </BottomSheet>
   )
 })
+
+// Client-side QRPh TLV parser (mirrors server-side logic)
+function parseQRPhClient(qr: string): { channel: string; accountNumber: string; name?: string } | null {
+  try {
+    const extract = (tag: string, src: string): string | null => {
+      const idx = src.indexOf(tag)
+      if (idx === -1) return null
+      const len = parseInt(src.slice(idx + tag.length, idx + tag.length + 2), 10)
+      return src.slice(idx + tag.length + 2, idx + tag.length + 2 + len)
+    }
+    const name = extract("59", qr) ?? undefined
+    const gcashBlock = extract("26", qr)
+    if (gcashBlock) { const acct = extract("01", gcashBlock); if (acct) return { channel: "gcash", accountNumber: acct, name } }
+    const mayaBlock = extract("27", qr)
+    if (mayaBlock)  { const acct = extract("01", mayaBlock);  if (acct) return { channel: "maya",  accountNumber: acct, name } }
+    const instaBlock = extract("28", qr)
+    if (instaBlock) { const acct = extract("01", instaBlock); if (acct) return { channel: "bpi",   accountNumber: acct, name } }
+    return null
+  } catch { return null }
+}
 
 function getPeriodRange(period: Period): { start?: Date; end?: Date; max?: number } {
   const start = todayStartPH()
@@ -447,14 +550,13 @@ export default function EWalletPage() {
             <span className="text-[11px] font-bold text-foreground text-center leading-tight">Cash In/Out</span>
           </button>
 
-          {/* Send — Coming Soon */}
-          <div className="flex flex-col items-center gap-2 opacity-50">
-            <div className="w-14 h-14 rounded-full bg-slate-400 flex items-center justify-center shadow-lg shadow-slate-400/20 relative">
+                    {/* Send */}
+          <button onClick={() => setActiveSheet("send")} className="flex flex-col items-center gap-2 active:scale-95 transition-transform">
+            <div className="w-14 h-14 rounded-full bg-rose-500 flex items-center justify-center shadow-lg shadow-rose-500/30">
               <Send className="h-6 w-6 text-white" />
-              <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full">SOON</span>
             </div>
             <span className="text-[11px] font-bold text-foreground text-center leading-tight">Send</span>
-          </div>
+          </button>          </div>
 
           {/* E-Load */}
           {canUseELoad ? (
@@ -569,10 +671,10 @@ export default function EWalletPage() {
             className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-blue-600 text-white font-bold text-sm shadow-lg shadow-blue-500/25 hover:bg-blue-700 transition-colors">
             <ArrowDownToLine className="h-4 w-4" />Cash-In / Out
           </button>
-          <div className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-slate-200 text-slate-400 font-bold text-sm cursor-not-allowed select-none">
-            <Send className="h-4 w-4" />Send Payout
-            <span className="text-[10px] font-bold text-rose-400 ml-1">Coming Soon</span>
-          </div>
+          <button onClick={() => setActiveSheet("send")}
+            className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-rose-500 text-white font-bold text-sm shadow-lg shadow-rose-500/25 hover:bg-rose-600 transition-colors">
+            <Send className="h-4 w-4" />Send Funds
+          </button>
           {canUseELoad && (
             <button onClick={() => router.push("/ewallet/load")}
               className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-violet-600 text-white font-bold text-sm shadow-lg shadow-violet-500/25 hover:bg-violet-700 transition-colors">
@@ -653,11 +755,11 @@ export default function EWalletPage() {
         </div>
       </BottomSheet>
 
-      {/* HitPay Send Payout Sheet */}
+      {/* PayMongo Send Sheet */}
       <SendPayoutSheet
-        open={activeSheet === "hitpay"}
+        open={activeSheet === "send"}
         onClose={() => setActiveSheet("none")}
-        onPayoutSuccess={fetchHitpayBalance}
+        onSuccess={() => setActiveSheet("none")}
       />
 
       {commissionSettings && (
