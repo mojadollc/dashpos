@@ -66,20 +66,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false
     let lastCheckedAt = 0
 
-    // Store the updatedAt we logged in with so we can detect PIN changes
-    const loginTs = user.updatedAt ? new Date(user.updatedAt).getTime() : 0
-
     const check = async (force = false) => {
       // Skip if checked recently (prevents rapid re-checks on visibilitychange)
       if (!force && Date.now() - lastCheckedAt < VERIFY_COOLDOWN_MS) return
       try {
         const res = await fetch(`/api/auth/verify?id=${user.id}`, { cache: "no-store" })
         if (!res.ok || cancelled) return
-        const { valid, ts } = await res.json()
+        const { valid } = await res.json()
         if (cancelled) return
         lastCheckedAt = Date.now()
-        // Force re-login if account deactivated OR PIN/account was changed
-        if (!valid || (ts && loginTs && ts > loginTs)) {
+        // Force re-login only if account is deactivated
+        if (!valid) {
           logout()
           router.replace("/login")
         }
