@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { randomUUID } from "crypto"
 
-const PAYMONGO_SECRET = process.env.PAYMONGO_SECRET_KEY ?? "sk_test_wiSr3DaukMZsLh8dPSfboJXA"
+const PAYMONGO_SECRET = process.env.PAYMONGO_SECRET_KEY ?? ""
 const PAYMONGO_BASE   = "https://api.paymongo.com/v1"
 
 const authHeader = () => ({
@@ -9,141 +9,154 @@ const authHeader = () => ({
   "Content-Type":  "application/json",
 })
 
-// PayMongo channel map
-const WALLET_CHANNELS: Record<string, string> = {
+// PayMongo disbursement channel codes
+// Ref: https://docs.paymongo.com/docs/money-movement-disbursements
+const CHANNEL_MAP: Record<string, string> = {
+  // e-wallets
   gcash:     "gcash",
   maya:      "paymaya",
   paymaya:   "paymaya",
-  grabpay:   "grab_pay",
   shopeepay: "shopeepay",
-}
-const BANK_CHANNELS: Record<string, string> = {
-  bpi:       "bpi",
+  grabpay:   "grab_pay",
+  seabank:   "seabank",
+  tonik:     "tonik",
+  cimb:      "cimb",
+  // banks (InstaPay / PESONet)
   bdo:       "bdo",
+  bpi:       "bpi",
   unionbank: "ubp",
   metrobank: "metrobank",
   rcbc:      "rcbc",
   chinabank: "chinabank",
   landbank:  "landbank",
   pnb:       "pnb",
+  eastwest:  "eastwest",
+  psbank:    "psbank",
+  security:  "security_bank",
 }
+
+const WALLET_IDS = new Set(["gcash", "maya", "paymaya", "shopeepay", "grabpay", "seabank", "tonik", "cimb"])
 
 const normalizePhone = (num: string) => {
   const d = num.replace(/\D/g, "")
   if (d.startsWith("63")) return "+" + d
   if (d.startsWith("0"))  return "+63" + d.slice(1)
-  return "+63" + d
+  if (d.length === 10)    return "+63" + d
+  return "+" + d
+}
+
+function friendlyError(status: number, code: string, detail: string): string {
+  if (status === 401) return "Invalid PayMongo API key. Please update your live secret key in Settings → API Keys."
+  if (status === 403 || code === "access_denied") {
+    if (PAYMONGO_SECRET.startsWith("sk_test_"))
+      return "Send Money requires a PayMongo LIVE key. Test keys do not support disbursements. Go to Settings → API Keys and enter your live secret key."
+    return "Send Money is not yet enabled on your PayMongo account. Contact PayMongo support to activate the Disbursements feature."
+  }
+  if (code === "insufficient_balance") return "Insufficient PayMongo wallet balance. Please top up your PayMongo account."
+  if (code === "invalid_account")      return "Invalid account number or mobile number. Please double-check and try again."
+  if (code === "account_not_found")    return "Recipient account not found. Please verify the account number."
+  if (code === "channel_unavailable")  return "This bank/wallet channel is temporarily unavailable. Try again later."
+  if (detail?.toLowerCase().includes("invalid")) return "Invalid account details. Please check the account number and name."
+  return detail || `Send failed (HTTP ${status})`
 }
 
 export async function POST(req: NextRequest) {
   try {
+    if (!PAYMONGO_SECRET)
+      return NextResponse.json({ error: "PayMongo secret key is not configured. Go to Settings → API Keys." }, { status: 500 })
+
     const body = await req.json()
-    const { channel, accountNumber, accountName, amount, purpose, qrData } = body
+    const { channel, accountNumber, accountName, amount, purpose, remarks, method, qrData } = body
 
-    if (!amount || amount < 1)
-      return NextResponse.json({ error: "Minimum send amount is ₱1" }, { status: 400 })
+    if (!amount || Number(amount) < 1)
+      return NextResponse.json({ error: "Minimum send amount is ₱1." }, { status: 400 })
 
-    // QR flow: parse QRPh data and extract account info
-    let resolvedChannel = channel
-    let resolvedAccount = accountNumber
-    let resolvedName    = accountName
+    let resolvedChannel = channel as string
+    let resolvedAccount = accountNumber as string
+    let resolvedName    = accountName as string
 
     if (qrData) {
-      // QRPh EMVCo format — extract merchant name and account from QR string
       const parsed = parseQRPh(qrData)
-      if (!parsed) return NextResponse.json({ error: "Invalid QRPh code" }, { status: 400 })
+      if (!parsed) return NextResponse.json({ error: "Invalid QRPh code. Could not parse recipient details." }, { status: 400 })
       resolvedChannel = parsed.channel
       resolvedAccount = parsed.accountNumber
       resolvedName    = parsed.name ?? accountName ?? "Recipient"
     }
 
-    if (!resolvedChannel || !resolvedAccount)
-      return NextResponse.json({ error: "Missing channel or account number" }, { status: 400 })
+    if (!resolvedChannel || !resolvedAccount || !resolvedName)
+      return NextResponse.json({ error: "Missing channel, account number, or account name." }, { status: 400 })
 
-    const isWallet = resolvedChannel in WALLET_CHANNELS
-    const isBank   = resolvedChannel in BANK_CHANNELS
-    if (!isWallet && !isBank)
+    const pmChannel = CHANNEL_MAP[resolvedChannel]
+    if (!pmChannel)
       return NextResponse.json({ error: `Unsupported channel: ${resolvedChannel}` }, { status: 400 })
 
-    const pmChannel = isWallet ? WALLET_CHANNELS[resolvedChannel] : BANK_CHANNELS[resolvedChannel]
+    const isWallet  = WALLET_IDS.has(resolvedChannel)
     const acctNum   = isWallet ? normalizePhone(resolvedAccount) : resolvedAccount.replace(/\D/g, "")
+    const amountCentavos = Math.round(Number(amount) * 100)
 
-    const disbursementBody = {
+    // PayMongo Disbursements API — single send
+    // POST /v1/disbursements
+    const payload = {
       data: {
         attributes: {
-          amount:       Math.round(amount * 100), // centavos
-          currency:     "PHP",
-          channel:      pmChannel,
+          amount:         amountCentavos,
+          currency:       "PHP",
+          channel:        pmChannel,
           account_number: acctNum,
-          account_name:   resolvedName ?? "Recipient",
-          remarks:        purpose ?? "Send funds",
+          account_name:   resolvedName,
+          remarks:        remarks || purpose || "Send funds",
           reference_id:   randomUUID(),
+          // method hint: instapay (instant) or pesonet (batch, same/next day)
+          ...(method === "pesonet" ? { send_method: "pesonet" } : {}),
         },
       },
     }
 
-    const res = await fetch(`${PAYMONGO_BASE}/disbursements`, {
+    const res  = await fetch(`${PAYMONGO_BASE}/disbursements`, {
       method:  "POST",
       headers: authHeader(),
-      body:    JSON.stringify(disbursementBody),
+      body:    JSON.stringify(payload),
     })
 
     const text = await res.text()
     let data: any = null
-    try { data = JSON.parse(text) } catch {}
+    try { data = JSON.parse(text) } catch { /* raw text */ }
 
     if (!res.ok) {
-      const msg = data?.errors?.[0]?.detail ?? data?.message ?? `HTTP ${res.status}`
-      let friendly = msg
-      if (res.status === 401 || res.status === 403) friendly = "PayMongo API key invalid or missing disbursement permission."
-      else if (String(msg).toLowerCase().includes("insufficient")) friendly = "Insufficient PayMongo balance. Please top up."
-      else if (String(msg).toLowerCase().includes("invalid")) friendly = "Invalid account number or mobile number."
-      return NextResponse.json({ error: friendly, raw: data }, { status: res.status })
+      const errObj  = data?.errors?.[0] ?? {}
+      const code    = errObj.code    ?? ""
+      const detail  = errObj.detail  ?? data?.message ?? ""
+      const friendly = friendlyError(res.status, code, detail)
+      return NextResponse.json({ error: friendly, code, raw: data }, { status: res.status })
     }
 
-    return NextResponse.json({ ok: true, disbursement: data?.data })
+    const result = data?.data
+    return NextResponse.json({
+      ok:     true,
+      id:     result?.id,
+      status: result?.attributes?.status,
+      amount: result?.attributes?.amount,
+    })
   } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+    return NextResponse.json({ error: err.message ?? "Unexpected server error." }, { status: 500 })
   }
 }
 
-// Minimal QRPh (EMVCo) parser — extracts account number and channel hint
 function parseQRPh(qr: string): { channel: string; accountNumber: string; name?: string } | null {
   try {
-    // QRPh stores data as TLV (Tag-Length-Value) strings
-    // Tag 26-51 = merchant account info, tag 59 = merchant name
     const extract = (tag: string, src: string): string | null => {
       const idx = src.indexOf(tag)
       if (idx === -1) return null
       const len = parseInt(src.slice(idx + tag.length, idx + tag.length + 2), 10)
       return src.slice(idx + tag.length + 2, idx + tag.length + 2 + len)
     }
-
-    const name = extract("59", qr) ?? undefined
-
-    // Tag 26 = GCash, 27 = Maya, 28 = InstaPay/bank
-    // Sub-tag 01 = account number within merchant account info block
+    const name       = extract("59", qr) ?? undefined
     const gcashBlock = extract("26", qr)
-    if (gcashBlock) {
-      const acct = extract("01", gcashBlock)
-      if (acct) return { channel: "gcash", accountNumber: acct, name }
-    }
-
-    const mayaBlock = extract("27", qr)
-    if (mayaBlock) {
-      const acct = extract("01", mayaBlock)
-      if (acct) return { channel: "maya", accountNumber: acct, name }
-    }
-
-    // Generic InstaPay / bank QR
+    if (gcashBlock) { const a = extract("01", gcashBlock); if (a) return { channel: "gcash", accountNumber: a, name } }
+    const mayaBlock  = extract("27", qr)
+    if (mayaBlock)  { const a = extract("01", mayaBlock);  if (a) return { channel: "maya",  accountNumber: a, name } }
     const instaBlock = extract("28", qr)
-    if (instaBlock) {
-      const acct = extract("01", instaBlock)
-      if (acct) return { channel: "bpi", accountNumber: acct, name } // default to bpi; UI can override
-    }
-
+    if (instaBlock) { const a = extract("01", instaBlock); if (a) return { channel: "bpi",   accountNumber: a, name } }
     return null
-  } catch {
-    return null
-  }
+  } catch { return null }
 }
