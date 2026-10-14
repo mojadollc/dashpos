@@ -556,7 +556,7 @@ export default function EWalletPage() {
               <Send className="h-6 w-6 text-white" />
             </div>
             <span className="text-[11px] font-bold text-foreground text-center leading-tight">Send</span>
-          </button>          </div>
+          </button>
 
           {/* E-Load */}
           {canUseELoad ? (
