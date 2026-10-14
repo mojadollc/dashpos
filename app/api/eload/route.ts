@@ -98,8 +98,26 @@ async function saveBalanceToDB(storeId: string, balance: number) {
   }
 }
 
-async function fetchGbitsBalance(): Promise<number | null> {
-  // Try each path with both plain token and Bearer prefix
+function extractBalance(data: any): number | null {
+  if (!data) return null
+  const c = data.content ?? data
+  const val =
+    c.balance ?? c.walletBalance ?? c.remainingBalance ??
+    c.currentBalance ?? c.availableBalance ?? c.eloadBalance ??
+    c.loadBalance ?? c.credits ?? c.credit ??
+    data.balance ?? data.walletBalance ?? null
+  if (val != null && !isNaN(Number(val))) return Number(val)
+  // Deep scan: walk all numeric fields in content
+  if (c && typeof c === "object") {
+    for (const v of Object.values(c)) {
+      if (typeof v === "number" && v > 0) return v
+      if (typeof v === "string" && !isNaN(Number(v)) && Number(v) > 0) return Number(v)
+    }
+  }
+  return null
+}
+
+async function fetchGbitsBalance(): Promise<{ balance: number | null; probeResults: any[] }> {
   const probes: { path: string; bearer: boolean }[] = [
     { path: `/eload/balance/${GBITS_BUSINESS_ID}`, bearer: false },
     { path: `/eload/balance/${GBITS_BUSINESS_ID}`, bearer: true },
@@ -109,28 +127,23 @@ async function fetchGbitsBalance(): Promise<number | null> {
     { path: `/account/balance`, bearer: true },
     { path: `/balance/${GBITS_BUSINESS_ID}`, bearer: false },
   ]
+  const probeResults: any[] = []
   for (const { path, bearer } of probes) {
     try {
       const data = await gbitsGet(path, bearer)
-      console.log(`[eload] balance probe ${path} (bearer=${bearer}) →`, JSON.stringify(data))
-      if (data.errorCode === 0 || data.errorCode == null) {
-        const c = data.content ?? data
-        // Exhaustive key search across all known GBits response shapes
-        const bal =
-          c.balance ?? c.walletBalance ?? c.remainingBalance ??
-          c.currentBalance ?? c.availableBalance ?? c.eloadBalance ??
-          c.loadBalance ?? c.credits ?? c.credit ??
-          data.balance ?? data.walletBalance ?? null
-        if (bal != null && !isNaN(Number(bal))) {
-          console.log(`[eload] live balance from ${path}:`, bal)
-          return Number(bal)
-        }
+      const bal = extractBalance(data)
+      probeResults.push({ path, bearer, errorCode: data.errorCode, contentKeys: Object.keys(data.content ?? data ?? {}), bal })
+      console.log(`[eload] balance probe ${path} (bearer=${bearer}) → errorCode=${data.errorCode} bal=${bal} raw=${JSON.stringify(data)}`)
+      if (bal != null) {
+        console.log(`[eload] live balance from ${path}:`, bal)
+        return { balance: bal, probeResults }
       }
-    } catch (e) {
+    } catch (e: any) {
+      probeResults.push({ path, bearer, error: e.message })
       console.warn(`[eload] balance probe ${path} threw:`, e)
     }
   }
-  return null
+  return { balance: null, probeResults }
 }
 
 // SKU cache: avoid hitting Gbits on every page load
@@ -199,14 +212,20 @@ export async function GET(req: NextRequest) {
     }
 
     if (action === "balance") {
-      const liveBalance = await fetchGbitsBalance()
+      const { balance: liveBalance, probeResults } = await fetchGbitsBalance()
       if (liveBalance != null) {
         await saveBalanceToDB(storeId, liveBalance)
         return NextResponse.json({ balance: liveBalance })
       }
       // Fall back to last known balance from DB
       const settings = await prisma.commissionSettings.findUnique({ where: { storeId } })
+      console.warn("[eload] all balance probes failed, returning DB fallback:", settings?.gbitsBalance, "probes:", JSON.stringify(probeResults))
       return NextResponse.json({ balance: settings?.gbitsBalance ?? null })
+    }
+
+    if (action === "debug-balance") {
+      const { balance, probeResults } = await fetchGbitsBalance()
+      return NextResponse.json({ balance, probeResults })
     }
 
     // SKU fetch — force=true bypasses cache (used by refresh button)
