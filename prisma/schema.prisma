@@ -922,6 +922,17 @@ model CashMovement {
   @@map("cash_movements")
 }
 
+// ─── Admin Config (API keys, payout provider) ────────────────────────────────
+// Single row keyed by id = "__admin__". Stores JSON blob of all API keys.
+
+model AdminConfig {
+  id        String   @id @default("__admin__")
+  config    Json     @default("{}")
+  updatedAt DateTime @updatedAt
+
+  @@map("admin_config")
+}
+
 // ─── Bill Payments ────────────────────────────────────────────────────────────
 
 model BillPayment {

@@ -1,11 +1,21 @@
 import { NextRequest, NextResponse } from "next/server"
 import { randomUUID } from "crypto"
+import { prisma } from "@/lib/db/client"
 
-const PAYMONGO_SECRET = process.env.PAYMONGO_SECRET_KEY ?? ""
-const PAYMONGO_BASE   = "https://api.paymongo.com/v1"
+const PAYMONGO_BASE = "https://api.paymongo.com/v1"
+const ADMIN_ID      = "__admin__"
 
-const authHeader = () => ({
-  "Authorization": "Basic " + Buffer.from(PAYMONGO_SECRET + ":").toString("base64"),
+async function getSecret(): Promise<string> {
+  try {
+    const row = await (prisma as any).adminConfig.findUnique({ where: { id: ADMIN_ID } })
+    const cfg = row?.config as Record<string, string> | null
+    if (cfg?.paymongo_secret_key) return cfg.paymongo_secret_key
+  } catch { /* fall through */ }
+  return process.env.PAYMONGO_SECRET_KEY ?? ""
+}
+
+const authHeader = (secret: string) => ({
+  "Authorization": "Basic " + Buffer.from(secret + ":").toString("base64"),
   "Content-Type":  "application/json",
 })
 
@@ -45,10 +55,10 @@ const normalizePhone = (num: string) => {
   return "+" + d
 }
 
-function friendlyError(status: number, code: string, detail: string): string {
+function friendlyError(status: number, code: string, detail: string, secret: string): string {
   if (status === 401) return "Invalid PayMongo API key. Please update your live secret key in Settings → API Keys."
   if (status === 403 || code === "access_denied") {
-    if (PAYMONGO_SECRET.startsWith("sk_test_"))
+    if (secret.startsWith("sk_test_"))
       return "Send Money requires a PayMongo LIVE key. Test keys do not support disbursements. Go to Settings → API Keys and enter your live secret key."
     return "Send Money is not yet enabled on your PayMongo account. Contact PayMongo support to activate the Disbursements feature."
   }
@@ -62,6 +72,8 @@ function friendlyError(status: number, code: string, detail: string): string {
 
 export async function POST(req: NextRequest) {
   try {
+    const PAYMONGO_SECRET = await getSecret()
+
     if (!PAYMONGO_SECRET)
       return NextResponse.json({ error: "PayMongo secret key is not configured. Go to Settings → API Keys." }, { status: 500 })
 
@@ -114,7 +126,7 @@ export async function POST(req: NextRequest) {
 
     const res  = await fetch(`${PAYMONGO_BASE}/disbursements`, {
       method:  "POST",
-      headers: authHeader(),
+      headers: authHeader(PAYMONGO_SECRET),
       body:    JSON.stringify(payload),
     })
 
@@ -126,7 +138,7 @@ export async function POST(req: NextRequest) {
       const errObj  = data?.errors?.[0] ?? {}
       const code    = errObj.code    ?? ""
       const detail  = errObj.detail  ?? data?.message ?? ""
-      const friendly = friendlyError(res.status, code, detail)
+      const friendly = friendlyError(res.status, code, detail, PAYMONGO_SECRET)
       return NextResponse.json({ error: friendly, code, raw: data }, { status: res.status })
     }
 
