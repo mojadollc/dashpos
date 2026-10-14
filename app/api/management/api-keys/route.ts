@@ -6,15 +6,17 @@ const ADMIN_ID = "__admin__"
 // Env fallbacks shown on first load before any keys are saved
 function envDefaults() {
   return {
-    paymongo_secret_key:  process.env.PAYMONGO_SECRET_KEY  ?? "",
-    paymongo_public_key:  process.env.NEXT_PUBLIC_PAYMONGO_PUBLIC_KEY ?? "",
-    xendit_secret_key:    process.env.XENDIT_SECRET_KEY    ?? "",
-    xendit_webhook_token: process.env.XENDIT_WEBHOOK_TOKEN ?? "",
-    hitpay_api_key:       process.env.HITPAY_API_KEY       ?? "",
-    hitpay_api_url:       process.env.HITPAY_API_URL       ?? "https://api.hit-pay.com/v1",
-    smtp_user:            process.env.SMTP_USER            ?? "",
-    smtp_pass:            process.env.SMTP_PASS            ?? "",
-    payout_provider:      process.env.PAYOUT_PROVIDER      ?? "xendit",
+    paymongo_secret_key:     process.env.PAYMONGO_SECRET_KEY        ?? "",
+    paymongo_public_key:     process.env.NEXT_PUBLIC_PAYMONGO_PUBLIC_KEY ?? "",
+    paymongo_wallet_account: process.env.PAYMONGO_WALLET_ACCOUNT    ?? "",
+    paymongo_wallet_name:    process.env.PAYMONGO_WALLET_NAME        ?? "",
+    xendit_secret_key:       process.env.XENDIT_SECRET_KEY           ?? "",
+    xendit_webhook_token:    process.env.XENDIT_WEBHOOK_TOKEN        ?? "",
+    hitpay_api_key:          process.env.HITPAY_API_KEY              ?? "",
+    hitpay_api_url:          process.env.HITPAY_API_URL              ?? "https://api.hit-pay.com/v1",
+    smtp_user:               process.env.SMTP_USER                   ?? "",
+    smtp_pass:               process.env.SMTP_PASS                   ?? "",
+    payout_provider:         process.env.PAYOUT_PROVIDER             ?? "xendit",
   }
 }
 

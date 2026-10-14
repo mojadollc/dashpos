@@ -33,8 +33,10 @@ const SECTIONS: Section[] = [
     icon: Zap,
     color: "text-rose-600 bg-rose-50",
     fields: [
-      { key: "paymongo_secret_key",  label: "Secret Key",  placeholder: "sk_live_...", secret: true,  hint: "Server-side only. Never expose to client.", link: "https://dashboard.paymongo.com/developers" },
-      { key: "paymongo_public_key",  label: "Public Key",  placeholder: "pk_live_...", secret: false, hint: "Safe to use in frontend.", link: "https://dashboard.paymongo.com/developers" },
+      { key: "paymongo_secret_key",     label: "Secret Key",           placeholder: "sk_live_...",              secret: true,  hint: "Live key required for Send Money. Never expose to client.", link: "https://dashboard.paymongo.com/developers" },
+      { key: "paymongo_public_key",     label: "Public Key",           placeholder: "pk_live_...",              secret: false, hint: "Safe to use in frontend.", link: "https://dashboard.paymongo.com/developers" },
+      { key: "paymongo_wallet_account", label: "Wallet Account Number", placeholder: "e.g. 09XXXXXXXXX or account no.", secret: false, hint: "Your PayMongo wallet account number (source of transfers). Find it in your PayMongo Dashboard." },
+      { key: "paymongo_wallet_name",    label: "Wallet Account Name",  placeholder: "e.g. MOJADOO ECOMM ONLINE SHOP",  secret: false, hint: "Your registered business name on PayMongo." },
     ],
   },
   {

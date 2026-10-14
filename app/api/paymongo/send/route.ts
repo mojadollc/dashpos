@@ -2,79 +2,110 @@ import { NextRequest, NextResponse } from "next/server"
 import { randomUUID } from "crypto"
 import { prisma } from "@/lib/db/client"
 
-const PAYMONGO_BASE = "https://api.paymongo.com/v1"
-const ADMIN_ID      = "__admin__"
+const PAYMONGO_BASE  = "https://api.paymongo.com"
+const ADMIN_ID       = "__admin__"
+// PayMongo wallet BIC — always this for source_account
+const PAYMONGO_BIC   = "PAEYPHM2XXX"
 
-async function getSecret(): Promise<string> {
+async function getConfig(): Promise<{ secret: string; walletAccountNumber: string; walletAccountName: string }> {
   try {
     const row = await (prisma as any).adminConfig.findUnique({ where: { id: ADMIN_ID } })
-    const cfg = row?.config as Record<string, string> | null
-    if (cfg?.paymongo_secret_key) return cfg.paymongo_secret_key
-  } catch { /* fall through */ }
-  return process.env.PAYMONGO_SECRET_KEY ?? ""
+    const cfg = (row?.config ?? {}) as Record<string, string>
+    return {
+      secret:              cfg.paymongo_secret_key        || process.env.PAYMONGO_SECRET_KEY        || "",
+      walletAccountNumber: cfg.paymongo_wallet_account    || process.env.PAYMONGO_WALLET_ACCOUNT    || "",
+      walletAccountName:   cfg.paymongo_wallet_name       || process.env.PAYMONGO_WALLET_NAME       || "MOJADOO ECOMM ONLINE SHOP",
+    }
+  } catch {
+    return {
+      secret:              process.env.PAYMONGO_SECRET_KEY     || "",
+      walletAccountNumber: process.env.PAYMONGO_WALLET_ACCOUNT || "",
+      walletAccountName:   process.env.PAYMONGO_WALLET_NAME    || "MOJADOO ECOMM ONLINE SHOP",
+    }
+  }
 }
 
-const authHeader = (secret: string) => ({
-  "Authorization": "Basic " + Buffer.from(secret + ":").toString("base64"),
-  "Content-Type":  "application/json",
-})
+const auth = (secret: string) =>
+  "Basic " + Buffer.from(secret + ":").toString("base64")
 
-// PayMongo disbursement channel codes
-// Ref: https://docs.paymongo.com/docs/money-movement-disbursements
-const CHANNEL_MAP: Record<string, string> = {
-  // e-wallets
-  gcash:     "gcash",
-  maya:      "paymaya",
-  paymaya:   "paymaya",
-  shopeepay: "shopeepay",
-  grabpay:   "grab_pay",
-  seabank:   "seabank",
-  tonik:     "tonik",
-  cimb:      "cimb",
-  // banks (InstaPay / PESONet)
-  bdo:       "bdo",
-  bpi:       "bpi",
-  unionbank: "ubp",
-  metrobank: "metrobank",
-  rcbc:      "rcbc",
-  chinabank: "chinabank",
-  landbank:  "landbank",
-  pnb:       "pnb",
-  eastwest:  "eastwest",
-  psbank:    "psbank",
-  security:  "security_bank",
+// Real BIC codes from GET /v1/wallets/receiving_institutions?provider=instapay
+// These are the official PayMongo-verified BIC codes
+const BIC_MAP: Record<string, string> = {
+  // Major banks
+  bdo:        "BNORPHMMXXX",
+  bpi:        "BOPIPHMMXXX",
+  metrobank:  "MBTCPHMMXXX",
+  unionbank:  "UBPHPHMMXXX",
+  landbank:   "TLBPPHMMXXX",
+  pnb:        "PNBMPHMMTOD",
+  rcbc:       "RCBCPHMMXXX",
+  chinabank:  "CHBKPHMMXXX",
+  security:   "SETCPHMMXXX",
+  eastwest:   "EWBCPHMMXXX",
+  psbank:     "PHSBPHMMXXX",
+  robinsons:  "ROBPPHMQXXX",
+  ucpb:       "UCPBPHMMXXX",
+  pbcom:      "CPHIPHMMXXX",
+  dbp:        "DBPHPHMMXXX",
+  maybank:    "MBBEPHMMXXX",
+  hsbc:       "HSBCPHMMXXX",
+  scb:        "SCBLPHMMXXX",
+  ctbc:       "CTCBPHMMXXX",
+  // E-wallets / digital banks
+  gcash:      "GXCHPHM2XXX",
+  maya:       "MYDBPHM2XXX",   // Maya Bank
+  paymaya:    "PAPHPHM1XXX",   // Maya Philippines (wallet)
+  shopeepay:  "SHPHPHM2XXX",
+  grabpay:    "GPNEPHM2XXX",
+  seabank:    "LAUIPHM2XXX",   // MariBank / SeaBank
+  tonik:      "TDBIPHM2XXX",
+  cimb:       "CIPHPHMMXXX",
+  gotyme:     "GOTYPHM2XXX",
+  unobank:    "UNOBPHM2XXX",
+  coinsph:    "DCPHPHM1XXX",
+  // BDO Network Bank
+  bdonetwork: "ONNRPHM1XXX",
+  // BPI Direct BanKo
+  banko:      "BPDIPHM1XXX",
 }
 
-const WALLET_IDS = new Set(["gcash", "maya", "paymaya", "shopeepay", "grabpay", "seabank", "tonik", "cimb"])
+const WALLET_IDS = new Set([
+  "gcash", "maya", "paymaya", "shopeepay", "grabpay",
+  "seabank", "tonik", "cimb", "gotyme", "unobank", "coinsph",
+])
 
 const normalizePhone = (num: string) => {
   const d = num.replace(/\D/g, "")
-  if (d.startsWith("63")) return "+" + d
-  if (d.startsWith("0"))  return "+63" + d.slice(1)
-  if (d.length === 10)    return "+63" + d
-  return "+" + d
+  if (d.startsWith("63")) return d
+  if (d.startsWith("0"))  return "63" + d.slice(1)
+  if (d.length === 10)    return "63" + d
+  return d
 }
 
 function friendlyError(status: number, code: string, detail: string, secret: string): string {
-  if (status === 401) return "Invalid PayMongo API key. Please update your live secret key in Settings → API Keys."
+  if (status === 401)
+    return "Invalid PayMongo API key. Please update your live secret key in Settings → API Keys."
   if (status === 403 || code === "access_denied") {
     if (secret.startsWith("sk_test_"))
-      return "Send Money requires a PayMongo LIVE key. Test keys do not support disbursements. Go to Settings → API Keys and enter your live secret key."
-    return "Send Money is not yet enabled on your PayMongo account. Contact PayMongo support to activate the Disbursements feature."
+      return "Send Money requires a PayMongo LIVE key — test keys do not support transfers. Go to Settings → API Keys and enter your sk_live_... key."
+    return "Send Money (Transfers) is not yet enabled on your PayMongo account. Contact PayMongo support to activate it."
   }
-  if (code === "insufficient_balance") return "Insufficient PayMongo wallet balance. Please top up your PayMongo account."
-  if (code === "invalid_account")      return "Invalid account number or mobile number. Please double-check and try again."
-  if (code === "account_not_found")    return "Recipient account not found. Please verify the account number."
-  if (code === "channel_unavailable")  return "This bank/wallet channel is temporarily unavailable. Try again later."
-  if (detail?.toLowerCase().includes("invalid")) return "Invalid account details. Please check the account number and name."
-  return detail || `Send failed (HTTP ${status})`
+  if (code === "insufficient_balance")
+    return "Insufficient PayMongo wallet balance. Please top up your PayMongo account."
+  if (code === "invalid_account" || code === "account_not_found")
+    return "Recipient account not found. Please verify the account number and bank."
+  if (code === "channel_unavailable")
+    return "This bank/wallet is temporarily unavailable. Please try again later."
+  if (detail?.toLowerCase().includes("wallet_account_number"))
+    return "Your PayMongo wallet account number is not configured. Go to Settings → API Keys and add your wallet account number."
+  return detail || `Transfer failed (HTTP ${status})`
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const PAYMONGO_SECRET = await getSecret()
+    const { secret, walletAccountNumber, walletAccountName } = await getConfig()
 
-    if (!PAYMONGO_SECRET)
+    if (!secret)
       return NextResponse.json({ error: "PayMongo secret key is not configured. Go to Settings → API Keys." }, { status: 500 })
 
     const body = await req.json()
@@ -83,13 +114,14 @@ export async function POST(req: NextRequest) {
     if (!amount || Number(amount) < 1)
       return NextResponse.json({ error: "Minimum send amount is ₱1." }, { status: 400 })
 
-    let resolvedChannel = channel as string
+    let resolvedChannel = (channel as string)?.toLowerCase()
     let resolvedAccount = accountNumber as string
     let resolvedName    = accountName as string
 
     if (qrData) {
       const parsed = parseQRPh(qrData)
-      if (!parsed) return NextResponse.json({ error: "Invalid QRPh code. Could not parse recipient details." }, { status: 400 })
+      if (!parsed)
+        return NextResponse.json({ error: "Invalid QRPh code. Could not parse recipient details." }, { status: 400 })
       resolvedChannel = parsed.channel
       resolvedAccount = parsed.accountNumber
       resolvedName    = parsed.name ?? accountName ?? "Recipient"
@@ -98,56 +130,72 @@ export async function POST(req: NextRequest) {
     if (!resolvedChannel || !resolvedAccount || !resolvedName)
       return NextResponse.json({ error: "Missing channel, account number, or account name." }, { status: 400 })
 
-    const pmChannel = CHANNEL_MAP[resolvedChannel]
-    if (!pmChannel)
-      return NextResponse.json({ error: `Unsupported channel: ${resolvedChannel}` }, { status: 400 })
+    const bic = BIC_MAP[resolvedChannel]
+    if (!bic)
+      return NextResponse.json({ error: `Unsupported bank/wallet: ${resolvedChannel}` }, { status: 400 })
 
-    const isWallet  = WALLET_IDS.has(resolvedChannel)
-    const acctNum   = isWallet ? normalizePhone(resolvedAccount) : resolvedAccount.replace(/\D/g, "")
-    const amountCentavos = Math.round(Number(amount) * 100)
+    const isWallet   = WALLET_IDS.has(resolvedChannel)
+    const acctNum    = isWallet ? normalizePhone(resolvedAccount) : resolvedAccount.replace(/\D/g, "")
+    const amountCents = Math.round(Number(amount) * 100)
+    // InstaPay for wallets and instant, PESONet for batch/next-day
+    const provider   = method === "pesonet" ? "pesonet" : "instapay"
 
-    // PayMongo Disbursements API — single send
-    // POST /v1/disbursements
+    // POST /v2/batch_transfers — single transfer in the array
     const payload = {
-      data: {
-        attributes: {
-          amount:         amountCentavos,
-          currency:       "PHP",
-          channel:        pmChannel,
-          account_number: acctNum,
-          account_name:   resolvedName,
-          remarks:        remarks || purpose || "Send funds",
-          reference_id:   randomUUID(),
-          // method hint: instapay (instant) or pesonet (batch, same/next day)
-          ...(method === "pesonet" ? { send_method: "pesonet" } : {}),
+      transfers: [
+        {
+          source_account: {
+            number: walletAccountNumber || undefined,
+            name:   walletAccountName,
+            bic:    PAYMONGO_BIC,
+          },
+          destination_account: {
+            number: acctNum,
+            name:   resolvedName,
+            bic:    bic,
+          },
+          amount:       amountCents,
+          currency:     "PHP",
+          provider:     provider,
+          description:  remarks || purpose || "Send funds",
+          reference_id: randomUUID(),
+          callback_url: process.env.NEXT_PUBLIC_APP_URL
+            ? `${process.env.NEXT_PUBLIC_APP_URL}/api/paymongo/webhook`
+            : undefined,
         },
-      },
+      ],
     }
 
-    const res  = await fetch(`${PAYMONGO_BASE}/disbursements`, {
+    const res = await fetch(`${PAYMONGO_BASE}/v2/batch_transfers`, {
       method:  "POST",
-      headers: authHeader(PAYMONGO_SECRET),
-      body:    JSON.stringify(payload),
+      headers: {
+        "Authorization": auth(secret),
+        "Content-Type":  "application/json",
+      },
+      body: JSON.stringify(payload),
     })
 
     const text = await res.text()
     let data: any = null
-    try { data = JSON.parse(text) } catch { /* raw text */ }
+    try { data = JSON.parse(text) } catch { /* raw */ }
 
     if (!res.ok) {
       const errObj  = data?.errors?.[0] ?? {}
-      const code    = errObj.code    ?? ""
-      const detail  = errObj.detail  ?? data?.message ?? ""
-      const friendly = friendlyError(res.status, code, detail, PAYMONGO_SECRET)
-      return NextResponse.json({ error: friendly, code, raw: data }, { status: res.status })
+      const code    = errObj.code   ?? ""
+      const detail  = errObj.detail ?? data?.message ?? ""
+      return NextResponse.json(
+        { error: friendlyError(res.status, code, detail, secret), code, raw: data },
+        { status: res.status }
+      )
     }
 
-    const result = data?.data
+    const transfer = data?.transfers?.[0]
     return NextResponse.json({
-      ok:     true,
-      id:     result?.id,
-      status: result?.attributes?.status,
-      amount: result?.attributes?.amount,
+      ok:       true,
+      id:       transfer?.id,
+      status:   transfer?.status,   // pending | succeeded | failed
+      amount:   transfer?.amount,
+      provider: transfer?.provider,
     })
   } catch (err: any) {
     return NextResponse.json({ error: err.message ?? "Unexpected server error." }, { status: 500 })
