@@ -430,12 +430,11 @@ export default function ELoadPage() {
                 <RefreshCw className={`h-4 w-4 text-white ${loading ? "animate-spin" : ""}`} />
               </button>
             </div>
-            {/* Virtual Account Card */}
+            {/* Virtual Account Card — hidden for admin store */}
+            {!isAdminStore && (
             <div className="relative mx-1 rounded-2xl overflow-hidden" style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.06) 100%)", border: "1px solid rgba(255,255,255,0.2)", backdropFilter: "blur(8px)" }}>
-              {/* Card shine */}
               <div className="absolute top-0 right-0 w-32 h-32 rounded-full opacity-10" style={{ background: "radial-gradient(circle, #fff 0%, transparent 70%)", transform: "translate(30%, -30%)" }} />
               <div className="px-4 pt-4 pb-3">
-                {/* Card top row */}
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-1.5">
                     <div className="w-5 h-5 rounded-full bg-white/30" />
@@ -443,7 +442,6 @@ export default function ELoadPage() {
                   </div>
                   <span className="text-white/60 text-[10px] font-bold uppercase tracking-widest">E-Load Wallet</span>
                 </div>
-                {/* Balance */}
                 <p className="text-white/60 text-[10px] font-bold uppercase tracking-widest mb-0.5">Available Balance</p>
                 {walletBalance != null ? (
                   <p className="text-white text-[28px] font-black tracking-tight leading-none">
@@ -452,7 +450,6 @@ export default function ELoadPage() {
                 ) : (
                   <div className="h-7 w-36 bg-white/20 rounded-lg animate-pulse" />
                 )}
-                {/* Card bottom row */}
                 <div className="flex items-end justify-between mt-3">
                   <div>
                     <p className="text-white/40 text-[9px] font-bold uppercase tracking-widest">Account</p>
@@ -466,7 +463,6 @@ export default function ELoadPage() {
                   </div>
                 </div>
               </div>
-              {/* Top Up button — full width bottom strip */}
               <button
                 onClick={() => setShowTopup(true)}
                 className="w-full py-2.5 text-white/90 text-[12px] font-black uppercase tracking-widest active:bg-white/10 transition-colors"
@@ -475,6 +471,7 @@ export default function ELoadPage() {
                 + Top Up Wallet
               </button>
             </div>
+            )}
           </div>
         </div>
 
@@ -561,8 +558,8 @@ export default function ELoadPage() {
 
           {/* Products */}
           <main className="flex-1 flex flex-col overflow-hidden">
-            {/* Zero balance warning */}
-            {walletBalance !== null && walletBalance <= 0 && (
+            {/* Zero balance warning — only for non-admin stores */}
+            {!isAdminStore && walletBalance !== null && walletBalance <= 0 && (
               <div className="mx-3 mt-3 bg-red-50 border border-red-200 rounded-2xl p-4 text-center">
                 <p className="text-sm font-bold text-red-700 mb-1">Insufficient Wallet Balance</p>
                 <p className="text-xs text-red-500 mb-3">Top up your E-Load wallet to start sending loads.</p>
@@ -626,8 +623,8 @@ export default function ELoadPage() {
                   {filtered.map(p => (
                     <button
                       key={p.promoId}
-                      onClick={() => walletBalance && walletBalance > 0 ? handleBuy(p) : setShowTopup(true)}
-                      disabled={walletBalance !== null && walletBalance <= 0}
+                      onClick={() => isAdminStore || (walletBalance && walletBalance > 0) ? handleBuy(p) : setShowTopup(true)}
+                      disabled={!isAdminStore && walletBalance !== null && walletBalance <= 0}
                       className="bg-white rounded-2xl px-4 py-3.5 border border-gray-100 shadow-sm active:scale-[0.98] transition-all text-left flex items-center gap-3 disabled:opacity-40"
                     >
                       {/* Network logo badge */}
@@ -660,8 +657,8 @@ export default function ELoadPage() {
         </div>
       </div>
 
-      {/* Top Up Modal */}
-      {showTopup && (
+      {/* Top Up Modal — only for non-admin stores */}
+      {showTopup && !isAdminStore && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50">
           <div className="bg-white rounded-t-3xl w-full max-w-md p-6 space-y-4">
             <div className="flex items-center justify-between">

@@ -580,7 +580,7 @@ export default function EWalletPage() {
               </div>
             ))}
           </div>
-          {canUseELoad && (
+          {canUseELoad && !isAdminStore && (
             <div className="mt-3 bg-black/10 rounded-2xl px-4 py-2.5 flex items-center justify-between backdrop-blur-sm">
               <div className="flex items-center gap-2">
                 <Zap className="h-3.5 w-3.5 text-black/50" />
@@ -746,7 +746,7 @@ export default function EWalletPage() {
               <Zap className="h-4 w-4" />E-Load <span className="text-[10px] font-black bg-yellow-700/40 px-1.5 py-0.5 rounded-full">⚡ Gold</span>
             </button>
           ) : null}
-          {canUseELoad && (
+          {canUseELoad && !isAdminStore && (
             <span className="text-sm text-muted-foreground">
               Wallet: <span className="font-bold text-violet-600">
                 {gbitsBalanceLoading ? "..." : `₱${(gbitsBalance ?? 0).toFixed(2)}`}
