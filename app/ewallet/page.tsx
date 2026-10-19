@@ -417,7 +417,6 @@ export default function EWalletPage() {
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>("none")
   const [showUpgradeSheet, setShowUpgradeSheet] = useState(false)
   const [gbitsBalance, setGbitsBalance] = useState<number | null>(null)
-  const [gbitsBalanceError, setGbitsBalanceError] = useState(false)
   const [gbitsBalanceLoading, setGbitsBalanceLoading] = useState(false)
   const [hitpayBalance, setHitpayBalance] = useState<number | null>(null)
   const [hitpayBalanceLoading, setHitpayBalanceLoading] = useState(false)
@@ -498,21 +497,15 @@ export default function EWalletPage() {
   }, [])
 
   useEffect(() => {
-    // Fetch per-store eload wallet balance
+    if (!canUseELoad) return
     const sid = getStoreId()
-    if (sid && canUseELoad) {
-      setGbitsBalanceLoading(true)
-      fetch(`/api/eload-wallet?storeId=${sid}`)
-        .then(r => r.json())
-        .then(data => {
-          if (data.balance != null) {
-            setGbitsBalance(data.balance)
-            setGbitsBalanceError(false)
-          }
-        })
-        .catch(() => {})
-        .finally(() => setGbitsBalanceLoading(false))
-    }
+    if (!sid) return
+    setGbitsBalanceLoading(true)
+    fetch(`/api/eload-wallet?storeId=${sid}`)
+      .then(r => r.json())
+      .then(data => { setGbitsBalance(data.balance ?? 0) })
+      .catch(() => { setGbitsBalance(0) })
+      .finally(() => setGbitsBalanceLoading(false))
   }, [canUseELoad])
 
   const handleLoadMore = () => {
@@ -595,10 +588,8 @@ export default function EWalletPage() {
               </div>
               {gbitsBalanceLoading ? (
                 <div className="h-4 w-20 bg-black/10 rounded animate-pulse" />
-              ) : gbitsBalance != null ? (
-                <p className="text-black/80 font-black text-[15px]">₱{gbitsBalance.toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p>
               ) : (
-                <p className="text-black/40 text-[12px]">Unavailable</p>
+                <p className="text-black/80 font-black text-[15px]">₱{(gbitsBalance ?? 0).toLocaleString("en-PH", { minimumFractionDigits: 2 })}</p>
               )}
             </div>
           )}
@@ -755,8 +746,12 @@ export default function EWalletPage() {
               <Zap className="h-4 w-4" />E-Load <span className="text-[10px] font-black bg-yellow-700/40 px-1.5 py-0.5 rounded-full">⚡ Gold</span>
             </button>
           ) : null}
-          {canUseELoad && gbitsBalance != null && (
-            <span className="text-sm text-muted-foreground">Wallet: <span className="font-bold text-violet-600">₱{gbitsBalance.toFixed(2)}</span></span>
+          {canUseELoad && (
+            <span className="text-sm text-muted-foreground">
+              Wallet: <span className="font-bold text-violet-600">
+                {gbitsBalanceLoading ? "..." : `₱${(gbitsBalance ?? 0).toFixed(2)}`}
+              </span>
+            </span>
           )}
           {canUseHitpay && (
             <button onClick={fetchHitpayBalance} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-rose-600 transition-colors ml-auto">
