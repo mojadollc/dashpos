@@ -46,8 +46,8 @@ export const metadata: Metadata = {
   publisher: "MOJADOO",
   manifest: "/manifest.json",
   icons: {
-    icon: "/icon-192.png",
-    apple: "/apple-icon.png",
+    icon: "/api/favicon",
+    apple: "/api/favicon",
   },
   appleWebApp: {
     capable: true,
@@ -115,10 +115,8 @@ export default function RootLayout({
       <head>
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="theme-color" content="#FBC02D" />
-        <link rel="icon" href="/favicon.ico" sizes="any" />
-        <link rel="icon" type="image/png" sizes="32x32" href="/icon-dark-32x32.png" />
-        <link rel="apple-touch-icon" href="/apple-icon.png" />
-        <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+        <link rel="icon" href="/api/favicon" />
+        <link rel="apple-touch-icon" href="/api/favicon" />
       </head>
       <body className={`${plusJakarta.variable} font-sans antialiased`}>
         <Script id="json-ld" type="application/ld+json" strategy="lazyOnload">{`
