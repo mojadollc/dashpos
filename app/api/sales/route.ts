@@ -5,8 +5,8 @@ import { invalidateProductCache } from "@/lib/db/product-cache"
 import { audit } from "@/lib/audit"
 import { Prisma } from "@prisma/client"
 
-const ALLOWED_PAYMENT_METHODS = ["cash", "card", "gcash", "maya", "other"] as const
-const ALLOWED_STATUSES = ["completed", "voided"] as const
+const ALLOWED_PAYMENT_METHODS = ["cash", "card", "gcash", "maya", "utang", "other"] as const
+const ALLOWED_STATUSES = ["completed", "pending", "cancelled", "voided"] as const
 
 function safeLog(level: "error" | "warn", tag: string, message: unknown) {
   const sanitized = String(message).replace(/[\r\n]/g, " ")
@@ -127,8 +127,9 @@ export async function POST(req: NextRequest) {
       return created
     })
 
-    // Upsert daily summary
-    if ((status ?? "completed") !== "voided") {
+    // Upsert daily summary — skip non-revenue statuses
+    const finalStatus = status ?? "completed"
+    if (finalStatus === "completed") {
       const todayPH = toPHDateString(new Date())
       const itemsSoldCount: number = items.reduce((s: number, i: any) => s + i.quantity, 0)
       await prisma.$executeRaw`

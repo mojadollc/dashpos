@@ -154,9 +154,10 @@ POST /api/sales
   ]
 }
 ```
-`paymentMethod`: `cash` | `gcash` | `maya` | `utang`  
+`paymentMethod`: `cash` | `card` | `gcash` | `maya` | `utang` | `other`  
 `status`: `completed` | `pending` | `cancelled` | `voided`  
-Set `Idempotency-Key` header (or use `id`) to prevent duplicate sales on retry.
+Set `Idempotency-Key` header (or use `id`) to prevent duplicate sales on retry.  
+Note: Only `completed` sales update the daily summary. `pending`/`cancelled`/`voided` are saved but excluded from KPIs.
 
 ### Void sale
 ```
@@ -340,9 +341,13 @@ POST /api/loyalty/customers
   "storeId": "X",
   "name": "Maria Santos",
   "phone": "09181234567",
-  "qrCode": "loyalty-abc123"
+  "qrCode": "loyalty-abc123",
+  "coins": 0,
+  "totalEarned": 0,
+  "totalRedeemed": 0
 }
 ```
+Note: `qrCode` is auto-generated if omitted. `coins`/`totalEarned`/`totalRedeemed` default to 0 on create.
 
 ### Delete loyalty customer
 ```
@@ -467,12 +472,13 @@ POST /api/store-expenses
   "title": "Electricity Bill",
   "amount": 2500,
   "category": "utilities",
-  "date": "2025-01-15",
   "notes": "",
+  "receiptUrl": null,
   "createdBy": "user-id"
 }
 ```
-`category`: `supplies` | `utilities` | `rent` | `salaries` | `marketing` | `maintenance` | `miscellaneous`
+`category`: `supplies` | `utilities` | `rent` | `salaries` | `marketing` | `maintenance` | `miscellaneous`  
+Note: `date` is auto-set to today in Philippine Time (UTC+8). Do not send it.
 
 ### Update expense
 ```
@@ -519,11 +525,19 @@ GET /api/audit-logs?storeId=X&from=2025-01-01&to=2025-01-31
 
 ## POS Sync
 
-### Sync offline queue
+### Full catalog sync (initial load)
 ```
-POST /api/pos/sync
+GET /api/pos/sync?storeId=X
 ```
-Used to flush offline-queued sales when connectivity is restored.
+Returns `{ updated: Product[], deleted: [], syncTimestamp: number }`.
+
+### Incremental sync (delta only)
+```
+GET /api/pos/sync?storeId=X&since=<unix_ms>
+```
+Returns only products updated/deleted since the given timestamp.  
+Response: `{ updated: Product[], deleted: string[], syncTimestamp: number }`  
+Use `syncTimestamp` from the previous response as the next `since` value.
 
 ---
 
@@ -533,10 +547,11 @@ Used to flush offline-queued sales when connectivity is restored.
 Always generate a UUID client-side and pass it as both `id` in the body and `Idempotency-Key` header. If the network fails and you retry, the server returns the existing sale instead of creating a duplicate.
 
 ### Offline-first sync
-1. Call `GET /api/products?storeId=X&pos=1` on app launch to seed local cache.
-2. Queue sales locally when offline.
-3. On reconnect, flush queue via `POST /api/sales` with idempotency keys.
-4. Call `GET /api/sales?storeId=X&summary=1` to reconcile totals.
+1. Call `GET /api/pos/sync?storeId=X` on app launch to seed local cache (store the returned `syncTimestamp`).
+2. On subsequent opens call `GET /api/pos/sync?storeId=X&since=<syncTimestamp>` for delta updates only.
+3. Queue sales locally when offline.
+4. On reconnect, flush queue via `POST /api/sales` with idempotency keys.
+5. Call `GET /api/sales?storeId=X&summary=1` to reconcile totals.
 
 ### Date format
 All `from` / `to` query params use `YYYY-MM-DD` in **Philippine Time (UTC+8)**.
