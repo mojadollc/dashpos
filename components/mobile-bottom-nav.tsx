@@ -70,7 +70,6 @@ const MORE_GROUPS: NavGroup[] = [
     label: "Finance",
     items: [
       { href: "/utang", label: "Utang", icon: HandCoins, feature: "utang", ownerOnly: true },
-      { href: "/bills", label: "Pay Bills", icon: Receipt, ownerOnly: true },
     ],
   },
   {
