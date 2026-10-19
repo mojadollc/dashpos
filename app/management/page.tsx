@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import {
   Shield, RefreshCw, LogOut, LayoutDashboard, Users, CreditCard,
   TrendingUp, Store, Globe, Receipt, Truck, Menu, X, ChevronRight,
-  Archive, Wifi, KeyRound, Bell,
+  Archive, Wifi, KeyRound, Bell, ImagePlus,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
@@ -22,6 +22,7 @@ import { DeliveryTab }   from "./tabs/delivery"
 import { BackupsTab }    from "./tabs/backups"
 import { GbitsSkuTab }   from "./tabs/gbits-sku"
 import { ApiKeysTab }    from "./tabs/api-keys"
+import { BrandingTab }   from "./tabs/branding"
 
 const ADMIN_PIN          = process.env.NEXT_PUBLIC_ADMIN_PIN ?? "superadmin2024"
 const ADMIN_SESSION_KEY  = "mgmt_admin_session"
@@ -30,7 +31,7 @@ const SESSION_DURATION_MS = 8 * 60 * 60 * 1000
 type TabId =
   | "overview" | "customers" | "plans" | "affiliates"
   | "stores" | "visitors" | "expenses" | "delivery"
-  | "backups" | "gbits-sku" | "api-keys"
+  | "backups" | "gbits-sku" | "api-keys" | "branding"
 
 interface NavItem {
   id: TabId
@@ -51,7 +52,8 @@ const NAV_ITEMS: NavItem[] = [
   { id: "delivery",   label: "Delivery",    icon: Truck,           group: "ops" },
   { id: "backups",    label: "Backups",     icon: Archive,         group: "ops" },
   { id: "gbits-sku",  label: "GBits SKU",   icon: Wifi,            group: "ops" },
-  { id: "api-keys",   label: "API Keys",    icon: KeyRound,        group: "settings", badge: "New" },
+  { id: "branding",   label: "Branding",    icon: ImagePlus,       group: "settings" },
+  { id: "api-keys",   label: "API Keys",    icon: KeyRound,        group: "settings" },
 ]
 
 const GROUPS = [
@@ -345,6 +347,7 @@ export default function ManagementPage() {
           {activeTab === "backups"    && <BackupsTab />}
           {activeTab === "gbits-sku"  && <GbitsSkuTab />}
           {activeTab === "api-keys"   && <ApiKeysTab />}
+          {activeTab === "branding"    && <BrandingTab />}
         </main>
       </div>
     </div>

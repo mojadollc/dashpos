@@ -1,9 +1,9 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect } from "react"
 import {
   Eye, EyeOff, Save, RefreshCw, CheckCircle2, AlertCircle,
-  ExternalLink, Key, Mail, Zap, CreditCard, Settings2, ImagePlus, Trash2, Wifi,
+  ExternalLink, Key, Mail, Zap, CreditCard, Settings2, Wifi,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -232,9 +232,6 @@ export function ApiKeysTab() {
   const [saving, setSaving]           = useState<string | null>(null)
   const [saved, setSaved]             = useState<Record<string, boolean>>({})
   const [payoutProvider, setPayoutProvider] = useState("paymongo")
-  const [logoUrl, setLogoUrl]         = useState("")
-  const [logoUploading, setLogoUploading] = useState(false)
-  const logoInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     fetch("/api/management/api-keys")
@@ -242,7 +239,6 @@ export function ApiKeysTab() {
       .then(d => {
         setValues(d.data ?? {})
         setPayoutProvider(d.data?.payout_provider ?? "paymongo")
-        setLogoUrl(d.data?.app_logo_url ?? "")
       })
       .catch(() => {})
       .finally(() => setLoading(false))
@@ -292,39 +288,6 @@ export function ApiKeysTab() {
     }
   }
 
-  const handleLogoUpload = async (file: File) => {
-    setLogoUploading(true)
-    try {
-      const form = new FormData()
-      form.append("file", file)
-      form.append("productId", "admin_logo")
-      const res = await fetch("/api/upload", { method: "POST", body: form })
-      if (!res.ok) throw new Error()
-      const { url } = await res.json()
-      setLogoUrl(url)
-      await fetch("/api/management/api-keys", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ app_logo_url: url }),
-      })
-      toast({ title: "Logo uploaded" })
-    } catch {
-      toast({ title: "Upload failed", variant: "destructive" })
-    } finally {
-      setLogoUploading(false)
-    }
-  }
-
-  const handleLogoRemove = async () => {
-    setLogoUrl("")
-    await fetch("/api/management/api-keys", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ app_logo_url: "" }),
-    })
-    toast({ title: "Logo removed" })
-  }
-
   if (loading) {
     return (
       <div className="flex items-center justify-center py-24">
@@ -338,62 +301,11 @@ export function ApiKeysTab() {
 
       {/* Page header */}
       <div>
-        <h2 className="text-base font-semibold text-slate-900">API Keys & Integrations</h2>
+        <h2 className="text-base font-semibold text-slate-900">API Keys &amp; Integrations</h2>
         <p className="text-sm text-slate-500 mt-0.5">
           Manage payment providers, e-load credentials, and email settings. Keys are stored securely in the database.
         </p>
       </div>
-
-      {/* ── Branding ─────────────────────────────────────────────────────── */}
-      <Card>
-        <CardHeader className="pb-3 border-b bg-slate-50 rounded-t-lg">
-          <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
-              <ImagePlus className="h-4 w-4" />
-            </div>
-            <div>
-              <CardTitle className="text-sm font-semibold text-slate-900">App Branding</CardTitle>
-              <p className="text-xs text-slate-500 mt-0.5">Logo shown in the admin panel and receipts</p>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-5 flex items-center gap-5">
-          <div className="h-20 w-20 rounded-xl border-2 border-dashed border-slate-200 flex items-center justify-center bg-slate-50 shrink-0 overflow-hidden">
-            {logoUrl
-              ? <img src={logoUrl} alt="App logo" className="h-full w-full object-contain" />
-              : <ImagePlus className="h-7 w-7 text-slate-300" />
-            }
-          </div>
-          <div className="space-y-2">
-            <input
-              ref={logoInputRef}
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={e => { const f = e.target.files?.[0]; if (f) handleLogoUpload(f) }}
-            />
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => logoInputRef.current?.click()}
-              disabled={logoUploading}
-              className="border-slate-200"
-            >
-              {logoUploading
-                ? <><RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" />Uploading…</>
-                : <><ImagePlus className="h-3.5 w-3.5 mr-1.5" />{logoUrl ? "Replace Logo" : "Upload Logo"}</>
-              }
-            </Button>
-            {logoUrl && (
-              <Button size="sm" variant="ghost" onClick={handleLogoRemove}
-                className="text-red-500 hover:text-red-700 hover:bg-red-50 flex items-center gap-1.5">
-                <Trash2 className="h-3.5 w-3.5" /> Remove
-              </Button>
-            )}
-            <p className="text-xs text-slate-400">PNG, JPG, WebP — max 5 MB</p>
-          </div>
-        </CardContent>
-      </Card>
 
       {/* ── Payout Provider ───────────────────────────────────────────────── */}
       <Card>
