@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db/client"
 
-const WEBHOOK_TOKEN = process.env.XENDIT_WEBHOOK_TOKEN || ""
-
 export async function POST(req: NextRequest) {
   try {
+    // Read token at request time so dynamic env updates are picked up
+    const WEBHOOK_TOKEN = process.env.XENDIT_WEBHOOK_TOKEN || ""
     const token = req.headers.get("x-callback-token")
-    if (token !== WEBHOOK_TOKEN) {
+    if (WEBHOOK_TOKEN && token !== WEBHOOK_TOKEN) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
@@ -64,9 +64,22 @@ export async function POST(req: NextRequest) {
         }
       })
 
-      // Send welcome email
+      // Credit affiliate if referral code was used
       try {
-        const plan = await prisma.subscriptionPlan.findUnique({ where: { id: sub.planId } })
+        const plan = sub.planId ? await prisma.subscriptionPlan.findUnique({ where: { id: sub.planId } }) : null
+        if ((sub as any).referralCode) {
+          await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/management/affiliates/earnings`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              referralCode: (sub as any).referralCode,
+              referredEmail: sub.ownerEmail,
+              referredStoreName: sub.storeName,
+              planName: plan?.name ?? "Subscription",
+              planPrice: plan?.price ?? 0,
+            }),
+          })
+        }
         await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/send-welcome`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },

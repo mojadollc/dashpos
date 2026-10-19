@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     })
 
     // Create store settings for branch
-    await prisma.storeSetting.upsert({
+    await prisma.storeSettings.upsert({
       where: { storeId: branchExternalId },
       update: { name: branchName.trim(), address: address?.trim() || "", phone: phone?.trim() || "" },
       create: { storeId: branchExternalId, name: branchName.trim(), address: address?.trim() || "", phone: phone?.trim() || "", businessType: mainSub?.businessType || "retail" },

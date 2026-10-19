@@ -513,7 +513,7 @@ model CustomerSubscription {
   storeName            String
   businessType         String?
   phone                String?
-  planId               String
+  planId               String?
   tier                 SubscriptionTier    @default(basic)
   status               SubscriptionStatus  @default(pending)
   features             Json?               // SubscriptionFeatures
@@ -530,7 +530,7 @@ model CustomerSubscription {
   createdAt            DateTime            @default(now())
   updatedAt            DateTime            @updatedAt
 
-  plan SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  plan SubscriptionPlan? @relation(fields: [planId], references: [id], onDelete: Restrict)
 
   @@index([externalId])
   @@index([ownerEmail])

@@ -151,7 +151,7 @@ export function AffiliatesTab({ affiliates, withdrawals, onRefresh }: Props) {
                         <div className="flex items-center justify-between">
                           <div>
                             <p className="text-sm font-medium text-slate-900">{aff?.name}</p>
-                            <p className="text-xs text-slate-500">GCash: {w.gcashNumber}</p>
+                            <p className="text-xs text-slate-500">Account: {w.accountNumber ?? w.gcashNumber}</p>
                           </div>
                           <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
                             w.status === "approved" ? "bg-green-100 text-green-700" :

@@ -283,8 +283,12 @@ export interface AffiliateWithdrawal {
   affiliateName: string
   affiliateEmail: string
   amount: number
-  gcashNumber: string
-  gcashName: string
+  paymentMethod?: string
+  accountNumber?: string
+  accountName?: string
+  // legacy fields (kept for backward compat)
+  gcashNumber?: string
+  gcashName?: string
   status: "pending" | "approved" | "rejected"
   notes?: string
   createdAt: Timestamp

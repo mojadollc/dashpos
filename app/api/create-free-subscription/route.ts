@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
 
     if (referralCode) {
       try {
-        await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/credit-affiliate`, {
+        await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/management/affiliates/earnings`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ referralCode, referredEmail: ownerEmail, referredStoreName: storeName, planName, planPrice: 0 }),

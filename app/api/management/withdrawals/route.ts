@@ -8,21 +8,51 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
-    const { id, status, notes, affiliateId, amount } = await req.json()
-    if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 })
+    const body = await req.json()
+    const { id, status, notes, affiliateId, amount } = body
+
+    // ── Create new withdrawal request (no id) ──────────────────────────────
+    if (!id) {
+      const { affiliateId: aId, affiliateName, affiliateEmail, paymentMethod, accountNumber, accountName } = body
+      if (!aId || !amount || !accountNumber || !accountName) {
+        return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
+      }
+      const withdrawal = await prisma.affiliateWithdrawal.create({
+        data: {
+          affiliateId: aId,
+          affiliateName: affiliateName ?? "",
+          affiliateEmail: affiliateEmail ?? "",
+          amount,
+          paymentMethod: paymentMethod ?? "gcash",
+          accountNumber,
+          accountName,
+          status: "pending",
+        },
+      })
+      // Deduct from wallet immediately (hold funds)
+      await prisma.affiliate.update({
+        where: { id: aId },
+        data: { walletBalance: { decrement: amount } },
+      })
+      return NextResponse.json({ data: withdrawal })
+    }
+
+    // ── Approve / reject existing withdrawal (admin action) ────────────────
+    const existing = await prisma.affiliateWithdrawal.findUnique({ where: { id } })
+    if (!existing) return NextResponse.json({ error: "Withdrawal not found" }, { status: 404 })
 
     await prisma.affiliateWithdrawal.update({ where: { id }, data: { status, notes: notes || "" } })
 
-    // If approved, deduct from wallet; if rejected, refund
     if (status === "approved") {
       await prisma.affiliate.update({
-        where: { id: affiliateId },
-        data: { walletBalance: { decrement: amount }, totalWithdrawn: { increment: amount } },
+        where: { id: affiliateId ?? existing.affiliateId },
+        data: { totalWithdrawn: { increment: amount ?? existing.amount } },
       })
     } else if (status === "rejected") {
+      // Refund the held amount back to wallet
       await prisma.affiliate.update({
-        where: { id: affiliateId },
-        data: { walletBalance: { increment: amount } },
+        where: { id: affiliateId ?? existing.affiliateId },
+        data: { walletBalance: { increment: amount ?? existing.amount } },
       })
     }
 

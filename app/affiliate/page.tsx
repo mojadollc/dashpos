@@ -20,6 +20,7 @@ import { getStoreId } from "@/lib/store-id"
 import type { Affiliate, AffiliateEarning, AffiliateWithdrawal } from "@/lib/firebase/types"
 
 const APP_URL = typeof window !== "undefined" ? window.location.origin : ""
+const AFFILIATE_COMMISSION = 150
 
 function AffiliateContent() {
   const { toast } = useToast()
@@ -556,7 +557,7 @@ function AffiliateContent() {
                             {w.status}
                           </Badge>
                         </div>
-                        <p className="text-xs text-muted-foreground">Account: {w.paymentMethod?.toUpperCase()} · {w.accountNumber} · {w.accountName}</p>
+                        <p className="text-xs text-muted-foreground">Account: {w.paymentMethod?.toUpperCase()} · {(w as any).accountNumber ?? (w as any).gcashNumber} · {(w as any).accountName ?? (w as any).gcashName}</p>
                         {w.notes && <p className="text-xs text-muted-foreground italic">{w.notes}</p>}
                         <p className="text-xs text-muted-foreground">
                           {w.createdAt && (w.createdAt as any).toDate
