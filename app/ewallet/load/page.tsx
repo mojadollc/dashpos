@@ -372,19 +372,47 @@ export default function ELoadPage() {
                 <RefreshCw className={`h-4 w-4 text-white ${loading ? "animate-spin" : ""}`} />
               </button>
             </div>
-            <div className="text-center">
-              <p className="text-white/60 text-[11px] font-bold uppercase tracking-widest mb-0.5">E-Load Wallet Balance</p>
-              {walletBalance != null ? (
-                <p className="text-white text-[32px] font-black tracking-tight leading-none">
-                  ₱{walletBalance.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                </p>
-              ) : (
-                <div className="h-8 w-36 bg-white/20 rounded-xl animate-pulse mx-auto" />
-              )}
-              <p className="text-white/40 text-[11px] mt-1">{storeName.current}</p>
+            {/* Virtual Account Card */}
+            <div className="relative mx-1 rounded-2xl overflow-hidden" style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.06) 100%)", border: "1px solid rgba(255,255,255,0.2)", backdropFilter: "blur(8px)" }}>
+              {/* Card shine */}
+              <div className="absolute top-0 right-0 w-32 h-32 rounded-full opacity-10" style={{ background: "radial-gradient(circle, #fff 0%, transparent 70%)", transform: "translate(30%, -30%)" }} />
+              <div className="px-4 pt-4 pb-3">
+                {/* Card top row */}
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-5 h-5 rounded-full bg-white/30" />
+                    <div className="w-3 h-3 rounded-full bg-white/20 -ml-2" />
+                  </div>
+                  <span className="text-white/60 text-[10px] font-bold uppercase tracking-widest">E-Load Wallet</span>
+                </div>
+                {/* Balance */}
+                <p className="text-white/60 text-[10px] font-bold uppercase tracking-widest mb-0.5">Available Balance</p>
+                {walletBalance != null ? (
+                  <p className="text-white text-[28px] font-black tracking-tight leading-none">
+                    ₱{walletBalance.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </p>
+                ) : (
+                  <div className="h-7 w-36 bg-white/20 rounded-lg animate-pulse" />
+                )}
+                {/* Card bottom row */}
+                <div className="flex items-end justify-between mt-3">
+                  <div>
+                    <p className="text-white/40 text-[9px] font-bold uppercase tracking-widest">Account</p>
+                    <p className="text-white/70 text-[12px] font-mono font-bold tracking-widest">
+                      •••• •••• {String(getStoreId()).slice(-4).padStart(4, "0")}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-white/40 text-[9px] font-bold uppercase tracking-widest">Store</p>
+                    <p className="text-white/70 text-[11px] font-bold truncate max-w-[120px]">{storeName.current}</p>
+                  </div>
+                </div>
+              </div>
+              {/* Top Up button — full width bottom strip */}
               <button
                 onClick={() => setShowTopup(true)}
-                className="mt-2 px-4 py-1.5 rounded-full bg-white/20 text-white text-xs font-bold active:bg-white/30 transition-colors"
+                className="w-full py-2.5 text-white/90 text-[12px] font-black uppercase tracking-widest active:bg-white/10 transition-colors"
+                style={{ background: "rgba(255,255,255,0.1)", borderTop: "1px solid rgba(255,255,255,0.12)" }}
               >
                 + Top Up Wallet
               </button>
