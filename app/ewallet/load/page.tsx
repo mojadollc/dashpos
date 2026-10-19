@@ -684,7 +684,7 @@ export default function ELoadPage() {
               <button onClick={() => setShowTopup(false)} className="text-gray-400 text-xl font-bold leading-none">&#x2715;</button>
             </div>
             {/* Scrollable body */}
-            <div className="overflow-y-auto px-6 pb-8 space-y-4">
+            <div className="overflow-y-auto px-6 pt-1 pb-4 space-y-4">
               <p className="text-xs text-gray-500">Payment via PayMongo. Funds credited after payment.</p>
               <div>
                 <label className="text-xs font-bold text-gray-600 mb-1 block">Amount (min &#x20b1;50)</label>
@@ -708,6 +708,9 @@ export default function ELoadPage() {
                   </button>
                 ))}
               </div>
+            </div>
+            {/* Pay button — sticky footer, always visible */}
+            <div className="px-6 pb-8 pt-2 shrink-0 border-t border-gray-100">
               <button
                 onClick={handleTopup}
                 disabled={topupLoading || parseFloat(topupAmount) < 50}
