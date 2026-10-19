@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/hooks/use-auth"
 import { buildSession, setSession, clearSession } from "@/lib/pos-session"
+import { useAppLogo } from "@/hooks/use-app-logo"
 
 type Step = "identifier" | "pin" | "forgot"
 type LoginMode = "owner" | "staff"
@@ -15,6 +16,7 @@ type LoginMode = "owner" | "staff"
 export default function LoginPage() {
   const { toast } = useToast()
   const { login } = useAuth()
+  const appLogo = useAppLogo()
 
   const [step, setStep] = useState<Step>("identifier")
   const [loginMode, setLoginMode] = useState<LoginMode>("owner")
@@ -174,7 +176,7 @@ export default function LoginPage() {
         {/* Logo */}
         <div className="mb-8">
           <div className="h-12 w-12 rounded-2xl bg-amber-900/10 flex items-center justify-center mb-6">
-            <img src="/logo.svg" alt="Payroo" className="h-8 w-8 rounded-xl" />
+            <img src={appLogo} alt="Payroo" className="h-8 w-8 rounded-xl" />
           </div>
           <p className="text-[13px] font-semibold text-amber-900/50 uppercase tracking-widest mb-1">Payroo POS</p>
           <h1 className="text-[28px] font-black text-amber-950 leading-tight tracking-tight">

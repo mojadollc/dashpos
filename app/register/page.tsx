@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Loader2, CheckCircle2, Copy } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
+import { useAppLogo } from "@/hooks/use-app-logo"
 
 interface FormData {
   ownerName: string
@@ -27,6 +28,7 @@ const BUSINESS_TYPES = ["Sari-sari Store", "Grocery", "Pharmacy", "Bakery", "Res
 export default function RegisterPage() {
   const router = useRouter()
   const { toast } = useToast()
+  const appLogo = useAppLogo()
   const [form, setForm] = useState<FormData>({
     ownerName: "", ownerEmail: "", storeName: "", phone: "", businessType: "Sari-sari Store", referralCode: "",
   })
@@ -190,7 +192,7 @@ export default function RegisterPage() {
 
         <div className="mb-8">
           <div className="h-12 w-12 rounded-2xl bg-amber-900/10 flex items-center justify-center mb-6">
-            <img src="/logo.svg" alt="Payroo" className="h-8 w-8 rounded-xl" />
+            <img src={appLogo} alt="Payroo" className="h-8 w-8 rounded-xl" />
           </div>
           <p className="text-[13px] font-semibold text-amber-900/50 uppercase tracking-widest mb-1">Payroo POS</p>
           <h1 className="text-[28px] font-black text-amber-950 leading-tight">Create your store 🏪</h1>

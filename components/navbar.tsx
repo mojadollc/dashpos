@@ -24,6 +24,7 @@ import { clearSession } from "@/lib/pos-session"
 import { BranchSwitcher } from "@/components/branch-switcher"
 import { useAuth } from "@/hooks/use-auth"
 import { useSubscription } from "@/hooks/use-subscription"
+import { useAppLogo } from "@/hooks/use-app-logo"
 import { useAppRefresh } from "@/components/pwa-update-manager"
 import type { SubscriptionFeatures, SubadminPermissions } from "@/lib/firebase/types"
 import { APP_VERSION } from "@/lib/version"
@@ -91,6 +92,7 @@ export function Navbar() {
   const [branchName, setBranchName] = useState<string | null>(null)
   const [installPrompt, setInstallPrompt] = useState<any>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const appLogo = useAppLogo()
 
   useEffect(() => {
     const load = () => {
@@ -171,7 +173,7 @@ export function Navbar() {
         <div className="flex h-14 items-center gap-3">
           {/* Store Identity */}
           <Link href="/pos" className="flex items-center gap-2.5 shrink-0 group">
-            <img src="/logo.svg" alt="Logo" className="h-7 w-7 rounded" />
+            <img src={appLogo} alt="Logo" className="h-7 w-7 rounded" />
             <div className="flex flex-col leading-tight">
               <span className="font-bold text-[13px] text-foreground group-hover:text-primary transition-colors truncate max-w-[140px]">
                 {storeName}

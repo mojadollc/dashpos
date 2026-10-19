@@ -40,6 +40,7 @@ export function BrandingTab() {
       const { url } = await res.json()
       setLogoUrl(url)
       await save(url)
+      try { localStorage.setItem("app_logo_url", JSON.stringify({ url, at: Date.now() })) } catch {}
       toast({ title: "Logo uploaded" })
     } catch {
       toast({ title: "Upload failed", variant: "destructive" })
@@ -51,6 +52,7 @@ export function BrandingTab() {
   const handleRemove = async () => {
     setLogoUrl("")
     await save("")
+    try { localStorage.removeItem("app_logo_url") } catch {}
     toast({ title: "Logo removed" })
   }
 
