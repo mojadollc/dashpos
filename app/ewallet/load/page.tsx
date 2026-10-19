@@ -424,11 +424,62 @@ export default function ELoadPage() {
     )
   }
 
+  const topupModal = showTopup && !isAdminStore && (
+    <div style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", flexDirection: "column", justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.5)" }} onClick={() => setShowTopup(false)}>
+      <div style={{ backgroundColor: "#fff", borderRadius: "24px 24px 0 0", width: "100%", padding: "0 0 0 0" }} onClick={e => e.stopPropagation()}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "24px 24px 12px" }}>
+          <span style={{ fontWeight: 900, fontSize: 18, color: "#111" }}>Top Up E-Load Wallet</span>
+          <button onClick={() => setShowTopup(false)} style={{ fontSize: 20, color: "#9ca3af", fontWeight: 700, background: "none", border: "none", cursor: "pointer", lineHeight: 1 }}>&#x2715;</button>
+        </div>
+        <div style={{ padding: "0 24px 16px", display: "flex", flexDirection: "column", gap: 16 }}>
+          <p style={{ fontSize: 12, color: "#6b7280", margin: 0 }}>Payment via PayMongo. Funds credited after payment.</p>
+          <div>
+            <label style={{ fontSize: 12, fontWeight: 700, color: "#4b5563", display: "block", marginBottom: 4 }}>Amount (min &#x20b1;50)</label>
+            <div style={{ height: 56, padding: "0 16px", borderRadius: 16, border: "1px solid #e5e7eb", display: "flex", alignItems: "center" }}>
+              <span style={{ fontWeight: 900, color: "#9ca3af", marginRight: 4 }}>&#x20b1;</span>
+              <span style={{ fontSize: 24, fontWeight: 900, color: "#111" }}>{topupAmount}</span>
+            </div>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+            {[100, 300, 500, 1000].map(amt => (
+              <button key={amt} onClick={() => setTopupAmount(String(amt))}
+                style={{
+                  padding: "12px 0", borderRadius: 16, fontSize: 14, fontWeight: 700, border: "1px solid",
+                  borderColor: topupAmount === String(amt) ? "#4f46e5" : "#e5e7eb",
+                  backgroundColor: topupAmount === String(amt) ? "#4f46e5" : "#f9fafb",
+                  color: topupAmount === String(amt) ? "#fff" : "#374151",
+                  cursor: "pointer",
+                }}>
+                &#x20b1;{amt}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div style={{ padding: "8px 24px", paddingBottom: "max(24px, env(safe-area-inset-bottom))" }}>
+          <button
+            onClick={handleTopup}
+            disabled={topupLoading}
+            style={{
+              width: "100%", padding: "16px 0", borderRadius: 16,
+              backgroundColor: topupLoading ? "#a5b4fc" : "#4f46e5",
+              color: "#fff", fontWeight: 900, fontSize: 16,
+              border: "none", cursor: topupLoading ? "not-allowed" : "pointer",
+              boxShadow: "0 4px 24px rgba(79,70,229,0.3)",
+            }}
+          >
+            {topupLoading ? "Creating payment..." : "Pay via PayMongo"}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+
   // ── BROWSE ──────────────────────────────────────────────────────────────────
   if (step === "browse") {
     const netColor = NETWORK_COLORS[selectedNetwork] || "#6366F1"
     return (
       <>
+      {topupModal}
       <div className="min-h-screen bg-gray-50 flex flex-col">
         {/* GCash-style hero header */}
         <div className="sticky top-0 z-20" style={{ background: "linear-gradient(160deg, #4f46e5 0%, #6d28d9 60%, #7c3aed 100%)" }}>
