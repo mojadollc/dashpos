@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation"
 import Link from "next/link"
 import {
   Store, Package, TrendingUp, HandCoins, Star,
-  Brain, BarChart2, Users, Settings, MoreHorizontal, X, Truck, FileText, Smartphone, ListChecks, Receipt, LogOut,
+  Brain, BarChart2, Users, Settings, MoreHorizontal, X, Truck, FileText, Smartphone, ListChecks, LogOut,
 } from "lucide-react"
 import { useState, useCallback } from "react"
 import { useAuth } from "@/hooks/use-auth"

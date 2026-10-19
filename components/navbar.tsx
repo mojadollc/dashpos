@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation"
 import {
   Store, Package, Smartphone, TrendingUp, Menu, Settings, Download,
   HandCoins, Star, Brain, Users, LogOut, BarChart2, RefreshCw, Truck, FileText,
-  ChevronDown, ListChecks, Receipt,
+  ChevronDown, ListChecks,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
