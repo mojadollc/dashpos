@@ -95,6 +95,7 @@ export default function ELoadPage() {
   const [error, setError] = useState("")
   const [commSettings, setCommSettings] = useState<CommissionSettings | null>(null)
   const [walletBalance, setWalletBalance] = useState<number | null>(null)
+  const [gbitsApiBalance, setGbitsApiBalance] = useState<number | null>(null)
   const [topupLoading, setTopupLoading] = useState(false)
   const [topupAmount, setTopupAmount] = useState("500")
   const [showTopup, setShowTopup] = useState(false)
@@ -164,11 +165,19 @@ export default function ELoadPage() {
     // If no cache, do full load; otherwise just background refresh
     loadSkus()
 
-    // Fetch per-store eload wallet balance
-    fetch(`/api/eload-wallet?storeId=${sid}`)
-      .then(r => r.json())
-      .then(data => { if (data.balance != null) setWalletBalance(data.balance) })
-      .catch(() => {})
+    if (isAdminStore) {
+      // Admin store: show GBits API balance
+      fetch(`/api/eload?action=balance&storeId=${sid}`)
+        .then(r => r.json())
+        .then(data => { if (data.balance != null) setGbitsApiBalance(data.balance) })
+        .catch(() => {})
+    } else {
+      // Gold plan stores: show per-store topup wallet balance
+      fetch(`/api/eload-wallet?storeId=${sid}`)
+        .then(r => r.json())
+        .then(data => { if (data.balance != null) setWalletBalance(data.balance) })
+        .catch(() => {})
+    }
 
     fetch(`/api/commission-settings?storeId=${sid}`)
       .then(r => r.json())
@@ -178,10 +187,17 @@ export default function ELoadPage() {
 
   const refreshBalance = async () => {
     const sid = getStoreId()
-    fetch(`/api/eload-wallet?storeId=${sid}`)
-      .then(r => r.json())
-      .then(data => { if (data.balance != null) setWalletBalance(data.balance) })
-      .catch(() => {})
+    if (isAdminStore) {
+      fetch(`/api/eload?action=balance&storeId=${sid}`)
+        .then(r => r.json())
+        .then(data => { if (data.balance != null) setGbitsApiBalance(data.balance) })
+        .catch(() => {})
+    } else {
+      fetch(`/api/eload-wallet?storeId=${sid}`)
+        .then(r => r.json())
+        .then(data => { if (data.balance != null) setWalletBalance(data.balance) })
+        .catch(() => {})
+    }
   }
 
   const handleTopup = async () => {
@@ -430,8 +446,7 @@ export default function ELoadPage() {
                 <RefreshCw className={`h-4 w-4 text-white ${loading ? "animate-spin" : ""}`} />
               </button>
             </div>
-            {/* Virtual Account Card — hidden for admin store */}
-            {!isAdminStore && (
+            {/* Virtual Account Card */}
             <div className="relative mx-1 rounded-2xl overflow-hidden" style={{ background: "linear-gradient(135deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.06) 100%)", border: "1px solid rgba(255,255,255,0.2)", backdropFilter: "blur(8px)" }}>
               <div className="absolute top-0 right-0 w-32 h-32 rounded-full opacity-10" style={{ background: "radial-gradient(circle, #fff 0%, transparent 70%)", transform: "translate(30%, -30%)" }} />
               <div className="px-4 pt-4 pb-3">
@@ -440,12 +455,14 @@ export default function ELoadPage() {
                     <div className="w-5 h-5 rounded-full bg-white/30" />
                     <div className="w-3 h-3 rounded-full bg-white/20 -ml-2" />
                   </div>
-                  <span className="text-white/60 text-[10px] font-bold uppercase tracking-widest">E-Load Wallet</span>
+                  <span className="text-white/60 text-[10px] font-bold uppercase tracking-widest">
+                    {isAdminStore ? "GBits API Balance" : "E-Load Wallet"}
+                  </span>
                 </div>
                 <p className="text-white/60 text-[10px] font-bold uppercase tracking-widest mb-0.5">Available Balance</p>
-                {walletBalance != null ? (
+                {(isAdminStore ? gbitsApiBalance : walletBalance) != null ? (
                   <p className="text-white text-[28px] font-black tracking-tight leading-none">
-                    ₱{walletBalance.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    ₱{(isAdminStore ? gbitsApiBalance! : walletBalance!).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </p>
                 ) : (
                   <div className="h-7 w-36 bg-white/20 rounded-lg animate-pulse" />
@@ -463,15 +480,17 @@ export default function ELoadPage() {
                   </div>
                 </div>
               </div>
-              <button
-                onClick={() => setShowTopup(true)}
-                className="w-full py-2.5 text-white/90 text-[12px] font-black uppercase tracking-widest active:bg-white/10 transition-colors"
-                style={{ background: "rgba(255,255,255,0.1)", borderTop: "1px solid rgba(255,255,255,0.12)" }}
-              >
-                + Top Up Wallet
-              </button>
+              {/* Top Up button — only for non-admin stores */}
+              {!isAdminStore && (
+                <button
+                  onClick={() => setShowTopup(true)}
+                  className="w-full py-2.5 text-white/90 text-[12px] font-black uppercase tracking-widest active:bg-white/10 transition-colors"
+                  style={{ background: "rgba(255,255,255,0.1)", borderTop: "1px solid rgba(255,255,255,0.12)" }}
+                >
+                  + Top Up Wallet
+                </button>
+              )}
             </div>
-            )}
           </div>
         </div>
 
@@ -942,10 +961,14 @@ export default function ELoadPage() {
             <p className="text-sm font-black text-gray-800 font-mono tracking-wider break-all">{txnId}</p>
           </div>
         )}
-        {walletBalance != null && (
+        {(isAdminStore ? gbitsApiBalance : walletBalance) != null && (
           <div className="bg-indigo-50 border border-indigo-200 rounded-2xl px-5 py-3 w-full max-w-xs">
-            <p className="text-[10px] text-indigo-400 font-semibold uppercase tracking-wider mb-0.5">E-Load Wallet Balance</p>
-            <p className="text-xl font-black text-indigo-700">₱{walletBalance.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            <p className="text-[10px] text-indigo-400 font-semibold uppercase tracking-wider mb-0.5">
+              {isAdminStore ? "GBits API Balance" : "E-Load Wallet Balance"}
+            </p>
+            <p className="text-xl font-black text-indigo-700">
+              ₱{(isAdminStore ? gbitsApiBalance! : walletBalance!).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </p>
           </div>
         )}
         <button
