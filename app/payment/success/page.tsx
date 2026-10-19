@@ -51,6 +51,7 @@ function SuccessContent() {
 
             // Only now write pos_ext_id — payment is confirmed
             localStorage.setItem("pos_ext_id", ext)
+            try {
               const endDate = data.endDate ? new Date(data.endDate) : null
               localStorage.setItem(LS_KEY, JSON.stringify({
                 loading: false, isActive: true,
@@ -63,13 +64,13 @@ function SuccessContent() {
                 endDate: endDate?.toISOString() ?? null,
                 externalId: ext,
               }))
-            } catch {}
+            } catch {/* quota */}
 
             autoLoginAndRedirect(data, ext)
             return
           }
         }
-      } catch {}
+      } catch {/* network */}
 
       attempts++
       if (attempts < MAX_ATTEMPTS) pollRef.current = setTimeout(poll, 3000)
