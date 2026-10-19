@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import {
   Eye, EyeOff, Save, RefreshCw, CheckCircle2, AlertCircle,
-  ExternalLink, Key, Mail, Zap, CreditCard, Settings2, Wifi,
+  ExternalLink, Key, Mail, Zap, CreditCard, Settings2, Wifi, Webhook,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -223,6 +223,15 @@ function SaveButton({ saving, saved, onClick }: { saving: boolean; saved: boolea
   )
 }
 
+// ─── Webhook Status Badge ─────────────────────────────────────────────────────
+
+function WebhookStatusBadge({ registered }: { registered: boolean | null }) {
+  if (registered === null) return null
+  return registered
+    ? <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-green-700 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full"><CheckCircle2 className="h-3 w-3" /> Webhook Active</span>
+    : <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full"><AlertCircle className="h-3 w-3" /> Not Registered</span>
+}
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function ApiKeysTab() {
@@ -232,6 +241,37 @@ export function ApiKeysTab() {
   const [saving, setSaving]           = useState<string | null>(null)
   const [saved, setSaved]             = useState<Record<string, boolean>>({})
   const [payoutProvider, setPayoutProvider] = useState("paymongo")
+  const [webhookStatus, setWebhookStatus]         = useState<boolean | null>(null)
+  const [webhookChecking, setWebhookChecking]     = useState(false)
+  const [webhookRegistering, setWebhookRegistering] = useState(false)
+
+  const checkWebhook = async () => {
+    setWebhookChecking(true)
+    try {
+      const res = await fetch("/api/paymongo/webhook-register")
+      const data = await res.json()
+      setWebhookStatus(data.registered ?? false)
+    } catch {
+      setWebhookStatus(false)
+    } finally {
+      setWebhookChecking(false)
+    }
+  }
+
+  const registerWebhook = async () => {
+    setWebhookRegistering(true)
+    try {
+      const res = await fetch("/api/paymongo/webhook-register", { method: "POST" })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error)
+      setWebhookStatus(true)
+      toast({ title: data.reused ? "Webhook already active" : "Webhook registered!", description: data.message })
+    } catch (err: any) {
+      toast({ title: "Webhook registration failed", description: err.message, variant: "destructive" })
+    } finally {
+      setWebhookRegistering(false)
+    }
+  }
 
   useEffect(() => {
     fetch("/api/management/api-keys")
@@ -242,6 +282,7 @@ export function ApiKeysTab() {
       })
       .catch(() => {})
       .finally(() => setLoading(false))
+    checkWebhook()
   }, [])
 
   const set = (key: string, val: string) => setValues(v => ({ ...v, [key]: val }))
@@ -360,6 +401,7 @@ export function ApiKeysTab() {
         const Icon = section.icon
         const isSaving = saving === section.id
         const isSaved  = !!saved[section.id]
+        const isPaymongo = section.id === "paymongo"
         return (
           <Card key={section.id}>
             <CardHeader className="pb-3 border-b bg-slate-50 rounded-t-lg">
@@ -376,15 +418,34 @@ export function ApiKeysTab() {
                           {section.badge}
                         </Badge>
                       )}
+                      {isPaymongo && <WebhookStatusBadge registered={webhookStatus} />}
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">{section.description}</p>
                   </div>
                 </div>
-                <SaveButton
-                  saving={isSaving}
-                  saved={isSaved}
-                  onClick={() => saveSection(section.id, section.fields.map(f => f.key))}
-                />
+                <div className="flex items-center gap-2">
+                  {isPaymongo && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={webhookStatus ? checkWebhook : registerWebhook}
+                      disabled={webhookChecking || webhookRegistering}
+                      className="border-rose-200 text-rose-700 hover:bg-rose-50 text-xs"
+                    >
+                      {webhookChecking || webhookRegistering
+                        ? <><RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" />{webhookChecking ? "Checking…" : "Registering…"}</>
+                        : webhookStatus
+                        ? <><RefreshCw className="h-3.5 w-3.5 mr-1.5" />Re-check</>
+                        : <><Webhook className="h-3.5 w-3.5 mr-1.5" />Register Webhook</>
+                      }
+                    </Button>
+                  )}
+                  <SaveButton
+                    saving={isSaving}
+                    saved={isSaved}
+                    onClick={() => saveSection(section.id, section.fields.map(f => f.key))}
+                  />
+                </div>
               </div>
             </CardHeader>
             <CardContent className="p-5 space-y-4">

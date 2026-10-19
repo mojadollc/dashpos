@@ -12,6 +12,8 @@ const KEY_ENV_MAP: Record<string, string> = {
   paymongo_public_key:     "NEXT_PUBLIC_PAYMONGO_PUBLIC_KEY",
   paymongo_wallet_account: "PAYMONGO_WALLET_ACCOUNT",
   paymongo_wallet_name:    "PAYMONGO_WALLET_NAME",
+  paymongo_webhook_id:     "PAYMONGO_WEBHOOK_ID",
+  paymongo_webhook_secret: "PAYMONGO_WEBHOOK_SECRET",
   xendit_secret_key:       "XENDIT_SECRET_KEY",
   xendit_webhook_token:    "XENDIT_WEBHOOK_TOKEN",
   hitpay_api_key:          "HITPAY_API_KEY",
