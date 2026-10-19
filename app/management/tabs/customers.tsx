@@ -38,6 +38,9 @@ export function CustomersTab({ customers, plans, onRefresh }: Props) {
   const [sendingWelcome, setSendingWelcome] = useState<string | null>(null)
   const [sendingFollowUp, setSendingFollowUp] = useState<string | null>(null)
   const [notifyingExpiry, setNotifyingExpiry] = useState(false)
+  const [planDialog, setPlanDialog] = useState<CustomerSubscription | null>(null)
+  const [planChanging, setPlanChanging] = useState(false)
+  const [selectedPlanId, setSelectedPlanId] = useState("")
 
   const filtered = customers.filter(c => {
     const q = search.toLowerCase()
@@ -203,6 +206,34 @@ export function CustomersTab({ customers, plans, onRefresh }: Props) {
     toast({ title: sent > 0 ? `Sent ${sent} expiry notice${sent > 1 ? "s" : ""}` : "No notices needed" })
   }
 
+  const changePlan = async () => {
+    if (!planDialog || !selectedPlanId) return
+    const selectedPlan = plans.find(p => p.id === selectedPlanId)
+    if (!selectedPlan) return
+    setPlanChanging(true)
+    try {
+      const res = await fetch("/api/management/customers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: planDialog.id,
+          planId: selectedPlan.id,
+          tier: selectedPlan.tier,
+          features: selectedPlan.features,
+          status: "active",
+        }),
+      })
+      if (!res.ok) throw new Error()
+      toast({ title: `Plan changed to ${selectedPlan.name}`, description: `Store: ${planDialog.storeName}` })
+      setPlanDialog(null)
+      onRefresh()
+    } catch {
+      toast({ title: "Failed to change plan", variant: "destructive" })
+    } finally {
+      setPlanChanging(false)
+    }
+  }
+
   const fmtDate = (d: any) => d ? new Date(d).toLocaleDateString("en-PH", { year: "numeric", month: "short", day: "numeric" }) : "—"
 
   const statusCounts = {
@@ -307,6 +338,9 @@ export function CustomersTab({ customers, plans, onRefresh }: Props) {
                     <Button variant="outline" size="sm" onClick={() => setDetailCust(c)}>
                       <Eye className="h-3.5 w-3.5" />
                     </Button>
+                    <Button variant="outline" size="sm" className="text-xs px-2" onClick={() => { setSelectedPlanId(c.planId ?? ""); setPlanDialog(c) }}>
+                      Plan
+                    </Button>
                     <Button variant="outline" size="sm" onClick={() => openEdit(c)}>
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
@@ -391,6 +425,37 @@ export function CustomersTab({ customers, plans, onRefresh }: Props) {
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialog(false)}>Cancel</Button>
             <Button onClick={save} disabled={!form.ownerName || !form.storeName || !form.planId}>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Change Plan Dialog */}
+      <Dialog open={!!planDialog} onOpenChange={v => { if (!v) setPlanDialog(null) }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Change Plan</DialogTitle>
+            <DialogDescription>{planDialog?.storeName} · ID: {planDialog?.externalId}</DialogDescription>
+          </DialogHeader>
+          <div className="py-3 space-y-3">
+            <div className="text-sm text-slate-500">
+              Current: <span className="font-medium text-slate-900 capitalize">{planDialog?.tier}</span>
+            </div>
+            <Select value={selectedPlanId} onValueChange={setSelectedPlanId}>
+              <SelectTrigger><SelectValue placeholder="Select new plan" /></SelectTrigger>
+              <SelectContent>
+                {plans.filter(p => p.isActive).map(p => (
+                  <SelectItem key={p.id} value={p.id!}>
+                    {p.name} — ₱{p.price}/mo
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPlanDialog(null)}>Cancel</Button>
+            <Button onClick={changePlan} disabled={planChanging || !selectedPlanId || selectedPlanId === planDialog?.planId}>
+              {planChanging ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Apply"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
