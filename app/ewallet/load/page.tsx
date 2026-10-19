@@ -677,42 +677,45 @@ export default function ELoadPage() {
       {/* Top Up Modal — only for non-admin stores */}
       {showTopup && !isAdminStore && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50">
-          <div className="bg-white rounded-t-3xl w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="bg-white rounded-t-3xl w-full max-w-md flex flex-col max-h-[90vh]">
+            {/* Header — fixed */}
+            <div className="flex items-center justify-between px-6 pt-6 pb-3 shrink-0">
               <p className="font-black text-gray-900 text-lg">Top Up E-Load Wallet</p>
-              <button onClick={() => setShowTopup(false)} className="text-gray-400 text-xl font-bold">&#x2715;</button>
+              <button onClick={() => setShowTopup(false)} className="text-gray-400 text-xl font-bold leading-none">&#x2715;</button>
             </div>
-            <p className="text-xs text-gray-500">Payment via PayMongo. Funds credited after payment.</p>
-            <div>
-              <label className="text-xs font-bold text-gray-600 mb-1 block">Amount (min &#x20b1;50)</label>
-              <div className="relative">
-                <span className="absolute left-4 top-1/2 -translate-y-1/2 font-black text-gray-400">&#x20b1;</span>
-                <input
-                  type="number" min="50" step="50"
-                  value={topupAmount}
-                  onChange={e => setTopupAmount(e.target.value)}
-                  className="w-full h-14 pl-8 pr-4 rounded-2xl border border-gray-200 text-2xl font-black focus:outline-none focus:ring-2 focus:ring-indigo-300"
-                />
+            {/* Scrollable body */}
+            <div className="overflow-y-auto px-6 pb-8 space-y-4">
+              <p className="text-xs text-gray-500">Payment via PayMongo. Funds credited after payment.</p>
+              <div>
+                <label className="text-xs font-bold text-gray-600 mb-1 block">Amount (min &#x20b1;50)</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 font-black text-gray-400">&#x20b1;</span>
+                  <input
+                    type="number" min="50" step="50"
+                    value={topupAmount}
+                    onChange={e => setTopupAmount(e.target.value)}
+                    className="w-full h-14 pl-8 pr-4 rounded-2xl border border-gray-200 text-2xl font-black focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                  />
+                </div>
               </div>
+              <div className="grid grid-cols-4 gap-2">
+                {[100, 300, 500, 1000].map(amt => (
+                  <button key={amt} onClick={() => setTopupAmount(String(amt))}
+                    className={`py-3 rounded-2xl text-sm font-bold border transition-all ${
+                      topupAmount === String(amt) ? "bg-indigo-600 text-white border-indigo-600" : "border-gray-200 text-gray-600 bg-gray-50"
+                    }`}>
+                    &#x20b1;{amt}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={handleTopup}
+                disabled={topupLoading || parseFloat(topupAmount) < 50}
+                className="w-full py-4 rounded-2xl bg-indigo-600 text-white font-black text-base disabled:opacity-40 shadow-lg shadow-indigo-500/30"
+              >
+                {topupLoading ? "Creating payment..." : "Pay via PayMongo"}
+              </button>
             </div>
-            <div className="flex gap-2">
-              {[100, 300, 500, 1000].map(amt => (
-                <button key={amt} onClick={() => setTopupAmount(String(amt))}
-                  className={`flex-1 py-2 rounded-xl text-sm font-bold border transition-all ${
-                    topupAmount === String(amt) ? "bg-indigo-600 text-white border-indigo-600" : "border-gray-200 text-gray-600"
-                  }`}>
-                  &#x20b1;{amt}
-                </button>
-              ))}
-            </div>
-            <button
-              onClick={handleTopup}
-              disabled={topupLoading || parseFloat(topupAmount) < 50}
-              className="w-full py-4 rounded-2xl bg-indigo-600 text-white font-black text-base disabled:opacity-40"
-            >
-              {topupLoading ? "Creating payment..." : `Pay via PayMongo`}
-            </button>
-            <div className="h-2" />
           </div>
         </div>
       )}
