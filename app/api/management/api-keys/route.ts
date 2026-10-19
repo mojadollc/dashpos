@@ -19,6 +19,7 @@ const KEY_ENV_MAP: Record<string, string> = {
   smtp_user:               "SMTP_USER",
   smtp_pass:               "SMTP_PASS",
   payout_provider:         "PAYOUT_PROVIDER",
+  app_logo_url:            "APP_LOGO_URL",
 }
 
 function envDefaults(): Record<string, string> {
@@ -34,6 +35,7 @@ function envDefaults(): Record<string, string> {
     smtp_user:               process.env.SMTP_USER                          ?? "",
     smtp_pass:               process.env.SMTP_PASS                          ?? "",
     payout_provider:         process.env.PAYOUT_PROVIDER                    ?? "xendit",
+    app_logo_url:            process.env.APP_LOGO_URL                       ?? "",
   }
 }
 
