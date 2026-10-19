@@ -213,7 +213,7 @@ function AffiliateContent() {
               </div>
             </Link>
           </div>
-          {/* Hero */
+          {/* Hero */}
           <div className="text-center mb-12 space-y-4">
             <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-full text-sm font-medium">
               <Gift className="h-4 w-4" /> Affiliate Program
