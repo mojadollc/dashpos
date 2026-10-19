@@ -16,28 +16,41 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const { id, secret, bulkFix } = await req.json()
+  const body = await req.json()
+  const { secret, id, bulkFix, tierFix, externalId } = body
+
   if (secret !== "payroo-fix-2024") return NextResponse.json({ error: "unauthorized" }, { status: 401 })
 
+  // Downgrade a specific store back to basic tier
+  if (tierFix && externalId) {
+    const basicPlan = await prisma.subscriptionPlan.findFirst({ where: { tier: "basic" } })
+    const updated = await prisma.customerSubscription.update({
+      where: { externalId },
+      data: {
+        tier: "basic",
+        planId: basicPlan?.id ?? null,
+        features: (basicPlan?.features ?? {}) as any,
+        notes: "tier corrected back to basic - upgrade was abandoned",
+      },
+    })
+    return NextResponse.json({ ok: true, updated })
+  }
+
+  // Bulk-fix all pending subs that have an owner storeUser
   if (bulkFix) {
-    // Find all pending subs that have an owner storeUser — these are corrupted active accounts
     const pendingSubs = await prisma.customerSubscription.findMany({
       where: { status: "pending" },
-      select: { id: true, externalId: true, notes: true },
+      select: { id: true, externalId: true },
     })
-
     const corrupted: string[] = []
     for (const sub of pendingSubs) {
-      // Only fix real store IDs (6-digit numbers), not linkId-keyed upgrade records
       if (!/^\d+$/.test(sub.externalId)) continue
       const owner = await prisma.storeUser.findFirst({
         where: { externalId: sub.externalId, role: "owner", isActive: true },
       })
       if (owner) corrupted.push(sub.id)
     }
-
     if (corrupted.length === 0) return NextResponse.json({ ok: true, fixed: 0 })
-
     const now = new Date()
     await prisma.customerSubscription.updateMany({
       where: { id: { in: corrupted } },
@@ -49,11 +62,10 @@ export async function POST(req: NextRequest) {
         notes: "bulk-restored - was corrupted pending",
       },
     })
-
     return NextResponse.json({ ok: true, fixed: corrupted.length, ids: corrupted })
   }
 
-  // Single record fix
+  // Single record restore to active
   const updated = await prisma.customerSubscription.update({
     where: { id },
     data: {
