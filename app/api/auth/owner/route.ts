@@ -8,6 +8,22 @@ export async function POST(req: NextRequest) {
 
     const identifier = email.toLowerCase().trim()
     const isStoreId = /^\d+$/.test(identifier)
+
+    // If logging in with store ID, check storeUser directly first — bypasses any pending upgrade records
+    if (isStoreId) {
+      const owner = await prisma.storeUser.findFirst({
+        where: { externalId: identifier, role: "owner", pin: pin.trim(), isActive: true },
+      })
+      if (owner) {
+        const sub = await prisma.customerSubscription.findFirst({
+          where: { externalId: identifier, status: "active" },
+        })
+        if (sub) {
+          return NextResponse.json({ user: { ...owner, updatedAt: owner.updatedAt.toISOString() }, subscription: { ...sub, endDate: sub.endDate?.toISOString() ?? null, startDate: sub.startDate?.toISOString() ?? null, createdAt: sub.createdAt?.toISOString() ?? null, updatedAt: sub.updatedAt?.toISOString() ?? null } })
+        }
+      }
+    }
+
     const where = isStoreId ? { externalId: identifier } : { ownerEmail: identifier }
 
     // Always prefer active subscription — never block login due to a pending upgrade record
@@ -26,7 +42,19 @@ export async function POST(req: NextRequest) {
 
     if (!sub) return NextResponse.json({ error: "Store ID or email not found. Please check and try again." }, { status: 404 })
 
-    if (sub.status === "pending") return NextResponse.json({ error: "Your payment is still being processed. Please wait a few minutes and try again." }, { status: 403 })
+    // Only block if pending AND no owner user exists (truly a new unfinished signup)
+    if (sub.status === "pending") {
+      const hasOwner = await prisma.storeUser.findFirst({
+        where: { externalId: sub.externalId, role: "owner", isActive: true },
+      })
+      if (!hasOwner) return NextResponse.json({ error: "Your payment is still being processed. Please wait a few minutes and try again." }, { status: 403 })
+      // Has owner user — find their active sub by externalId
+      const activeSub = await prisma.customerSubscription.findFirst({
+        where: { externalId: sub.externalId, status: "active" },
+      })
+      if (!activeSub) return NextResponse.json({ error: "Your payment is still being processed. Please wait a few minutes and try again." }, { status: 403 })
+      sub = activeSub
+    }
 
     const owner = await prisma.storeUser.findFirst({
       where: { externalId: sub.externalId, role: "owner", pin: pin.trim(), isActive: true },
