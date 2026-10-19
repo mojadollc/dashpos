@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import {
   Eye, EyeOff, Save, RefreshCw, CheckCircle2, AlertCircle,
   ExternalLink, Key, Mail, Zap, CreditCard, Settings2, Wifi, Webhook,
+  Smartphone, Copy, Check, ChevronDown, ChevronUp,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -232,6 +233,187 @@ function WebhookStatusBadge({ registered }: { registered: boolean | null }) {
     : <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full"><AlertCircle className="h-3 w-3" /> Not Registered</span>
 }
 
+// ─── Mobile API Reference Panel ──────────────────────────────────────────────
+
+const MOBILE_ENDPOINTS = [
+  {
+    group: "Auth",
+    endpoints: [
+      { method: "POST", path: "/api/auth/staff",  desc: "Staff / cashier login (username + PIN)" },
+      { method: "POST", path: "/api/auth/owner",  desc: "Owner login (email or storeId + PIN)" },
+    ],
+  },
+  {
+    group: "Products",
+    endpoints: [
+      { method: "GET",    path: "/api/pos/sync?storeId=X",        desc: "Full catalog sync (initial load)" },
+      { method: "GET",    path: "/api/pos/sync?storeId=X&since=T", desc: "Incremental sync — only changes since timestamp T" },
+      { method: "GET",    path: "/api/products?storeId=X&barcode=B", desc: "Lookup product by barcode" },
+      { method: "POST",   path: "/api/products",                  desc: "Create / upsert product" },
+      { method: "PATCH",  path: "/api/products",                  desc: "Update product fields" },
+      { method: "DELETE", path: "/api/products?id=X",             desc: "Delete product" },
+    ],
+  },
+  {
+    group: "Categories",
+    endpoints: [
+      { method: "GET",    path: "/api/categories?storeId=X", desc: "Get all categories" },
+      { method: "POST",   path: "/api/categories",           desc: "Create / upsert category" },
+      { method: "DELETE", path: "/api/categories?id=X",      desc: "Delete category" },
+    ],
+  },
+  {
+    group: "Sales",
+    endpoints: [
+      { method: "GET",   path: "/api/sales?storeId=X",                       desc: "Last 7 days sales (max 500)" },
+      { method: "GET",   path: "/api/sales?storeId=X&from=YYYY-MM-DD&to=YYYY-MM-DD", desc: "Sales by date range (max 5000)" },
+      { method: "GET",   path: "/api/sales?storeId=X&summary=1",             desc: "Summary totals only (fast KPI reconcile)" },
+      { method: "POST",  path: "/api/sales",                                 desc: "Create sale — send Idempotency-Key header" },
+      { method: "PATCH", path: "/api/sales",                                 desc: "Void sale { id, status: 'voided', userId }" },
+    ],
+  },
+  {
+    group: "Inventory",
+    endpoints: [
+      { method: "GET",  path: "/api/inventory-transactions?storeId=X",             desc: "Full inventory history" },
+      { method: "GET",  path: "/api/inventory-transactions?storeId=X&productId=X", desc: "History for one product" },
+      { method: "POST", path: "/api/inventory-transactions",                        desc: "Manual stock adjustment / restock" },
+    ],
+  },
+  {
+    group: "Reports",
+    endpoints: [
+      { method: "GET", path: "/api/reports/summary?storeId=X",                       desc: "Daily KPI summary (fast — uses pre-aggregated table)" },
+      { method: "GET", path: "/api/reports/summary?storeId=X&from=YYYY-MM-DD&to=YYYY-MM-DD", desc: "KPI summary for date range" },
+    ],
+  },
+  {
+    group: "Cash Register",
+    endpoints: [
+      { method: "GET",  path: "/api/cash-register?storeId=X", desc: "Register state + last 100 movements" },
+      { method: "POST", path: "/api/cash-register",           desc: "Actions: open | close | cash_in | cash_out" },
+    ],
+  },
+  {
+    group: "Utang (Credit)",
+    endpoints: [
+      { method: "GET",    path: "/api/utang?storeId=X",   desc: "All utang records for store" },
+      { method: "GET",    path: "/api/utang?search=Name", desc: "Cross-store search by customer name" },
+      { method: "POST",   path: "/api/utang",             desc: "Create utang record (deducts stock)" },
+      { method: "PATCH",  path: "/api/utang",             desc: "Update balance / status" },
+      { method: "DELETE", path: "/api/utang?id=X",        desc: "Delete utang record" },
+      { method: "GET",    path: "/api/utang/payments?utangId=X", desc: "Payments for a utang" },
+      { method: "POST",   path: "/api/utang/payments",    desc: "Record a payment" },
+    ],
+  },
+  {
+    group: "Loyalty",
+    endpoints: [
+      { method: "GET",    path: "/api/loyalty/customers?storeId=X",          desc: "All loyalty customers" },
+      { method: "GET",    path: "/api/loyalty/customers?storeId=X&qrCode=X", desc: "Lookup by QR code" },
+      { method: "POST",   path: "/api/loyalty/customers",                    desc: "Create / upsert loyalty customer" },
+      { method: "DELETE", path: "/api/loyalty/customers?id=X",               desc: "Delete loyalty customer" },
+      { method: "POST",   path: "/api/loyalty/earn",                         desc: "Earn coins { customerId, coins, saleTotal }" },
+      { method: "POST",   path: "/api/loyalty/redeem",                       desc: "Redeem coins { customerId, coins }" },
+      { method: "GET",    path: "/api/loyalty/settings?storeId=X",           desc: "Loyalty program settings" },
+      { method: "GET",    path: "/api/loyalty/transactions?customerId=X",    desc: "Transaction history for customer" },
+    ],
+  },
+  {
+    group: "Store",
+    endpoints: [
+      { method: "GET",  path: "/api/store-settings?storeId=X", desc: "Store settings & config" },
+      { method: "POST", path: "/api/store-settings",           desc: "Save store settings" },
+      { method: "GET",  path: "/api/store-users?externalId=X", desc: "All users for a store" },
+      { method: "POST", path: "/api/store-users",              desc: "Create staff user" },
+      { method: "PATCH",  path: "/api/store-users",            desc: "Update user (PIN, role, active)" },
+      { method: "DELETE", path: "/api/store-users?id=X",       desc: "Delete user" },
+    ],
+  },
+  {
+    group: "Expenses",
+    endpoints: [
+      { method: "GET",    path: "/api/store-expenses?storeId=X",                          desc: "All expenses" },
+      { method: "GET",    path: "/api/store-expenses?storeId=X&from=YYYY-MM-DD&to=YYYY-MM-DD", desc: "Expenses by date range" },
+      { method: "POST",   path: "/api/store-expenses",    desc: "Create expense (date auto-set to PH time)" },
+      { method: "PATCH",  path: "/api/store-expenses",    desc: "Update expense" },
+      { method: "DELETE", path: "/api/store-expenses?id=X", desc: "Delete expense" },
+    ],
+  },
+  {
+    group: "Audit Logs",
+    endpoints: [
+      { method: "GET", path: "/api/audit-logs?storeId=X",                          desc: "All audit logs" },
+      { method: "GET", path: "/api/audit-logs?storeId=X&from=YYYY-MM-DD&to=YYYY-MM-DD", desc: "Audit logs by date range" },
+    ],
+  },
+]
+
+const METHOD_COLORS: Record<string, string> = {
+  GET:    "bg-blue-50 text-blue-700 border-blue-200",
+  POST:   "bg-green-50 text-green-700 border-green-200",
+  PATCH:  "bg-amber-50 text-amber-700 border-amber-200",
+  DELETE: "bg-red-50 text-red-700 border-red-200",
+}
+
+function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false)
+  const copy = () => {
+    navigator.clipboard.writeText(text)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+  return (
+    <button onClick={copy} className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors shrink-0">
+      {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
+    </button>
+  )
+}
+
+function MobileApiPanel({ baseUrl }: { baseUrl: string }) {
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({ Auth: true, Sales: true })
+  const toggle = (g: string) => setOpenGroups(s => ({ ...s, [g]: !s[g] }))
+
+  return (
+    <div className="space-y-2">
+      {MOBILE_ENDPOINTS.map(group => (
+        <div key={group.group} className="border border-slate-200 rounded-xl overflow-hidden">
+          <button
+            onClick={() => toggle(group.group)}
+            className="w-full flex items-center justify-between px-4 py-3 bg-slate-50 hover:bg-slate-100 transition-colors text-left"
+          >
+            <span className="text-sm font-semibold text-slate-700">{group.group}</span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-400">{group.endpoints.length} endpoints</span>
+              {openGroups[group.group]
+                ? <ChevronUp className="h-4 w-4 text-slate-400" />
+                : <ChevronDown className="h-4 w-4 text-slate-400" />}
+            </div>
+          </button>
+          {openGroups[group.group] && (
+            <div className="divide-y divide-slate-100">
+              {group.endpoints.map((ep, i) => (
+                <div key={i} className="flex items-start gap-3 px-4 py-3 bg-white hover:bg-slate-50 transition-colors">
+                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded border shrink-0 mt-0.5 ${METHOD_COLORS[ep.method]}`}>
+                    {ep.method}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1">
+                      <code className="text-xs font-mono text-slate-800 break-all">{baseUrl}{ep.path}</code>
+                      <CopyButton text={`${baseUrl}${ep.path}`} />
+                    </div>
+                    <p className="text-xs text-slate-400 mt-0.5">{ep.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function ApiKeysTab() {
@@ -244,6 +426,7 @@ export function ApiKeysTab() {
   const [webhookStatus, setWebhookStatus]         = useState<boolean | null>(null)
   const [webhookChecking, setWebhookChecking]     = useState(false)
   const [webhookRegistering, setWebhookRegistering] = useState(false)
+  const [baseUrl, setBaseUrl] = useState("")
 
   const checkWebhook = async () => {
     setWebhookChecking(true)
@@ -283,6 +466,7 @@ export function ApiKeysTab() {
       .catch(() => {})
       .finally(() => setLoading(false))
     checkWebhook()
+    if (typeof window !== "undefined") setBaseUrl(window.location.origin)
   }, [])
 
   const set = (key: string, val: string) => setValues(v => ({ ...v, [key]: val }))
@@ -347,6 +531,59 @@ export function ApiKeysTab() {
           Manage payment providers, e-load credentials, and email settings. Keys are stored securely in the database.
         </p>
       </div>
+
+      {/* ── Mobile API Reference ──────────────────────────────────────────── */}
+      <Card>
+        <CardHeader className="pb-3 border-b bg-slate-50 rounded-t-lg">
+          <div className="flex items-center gap-3">
+            <div className="h-8 w-8 rounded-lg bg-violet-100 text-violet-600 flex items-center justify-center shrink-0">
+              <Smartphone className="h-4 w-4" />
+            </div>
+            <div>
+              <CardTitle className="text-sm font-semibold text-slate-900">Mobile App API Reference</CardTitle>
+              <p className="text-xs text-slate-500 mt-0.5">All endpoints your React Native team needs — tap any URL to copy</p>
+            </div>
+            <a
+              href="/docs/MOBILE_API_REFERENCE.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-auto text-xs text-blue-500 hover:text-blue-700 flex items-center gap-1 shrink-0"
+            >
+              Full docs <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        </CardHeader>
+        <CardContent className="p-5 space-y-4">
+          {/* Base URL */}
+          <div className="space-y-1.5">
+            <Label className="text-sm font-medium text-slate-700">Base URL</Label>
+            <div className="flex gap-2">
+              <Input
+                value={baseUrl}
+                onChange={e => setBaseUrl(e.target.value)}
+                placeholder="https://your-domain.com"
+                className="font-mono text-sm"
+              />
+              <CopyButton text={baseUrl} />
+            </div>
+            <p className="text-xs text-slate-400">Auto-detected from current origin. Override if your app uses a custom domain.</p>
+          </div>
+
+          {/* Endpoint list */}
+          <MobileApiPanel baseUrl={baseUrl} />
+
+          {/* Quick-start note */}
+          <div className="bg-violet-50 border border-violet-200 rounded-xl px-4 py-3 space-y-1">
+            <p className="text-xs font-semibold text-violet-800">React Native quick-start</p>
+            <ol className="text-xs text-violet-700 space-y-0.5 list-decimal list-inside">
+              <li>Call <code className="font-mono">GET /api/pos/sync?storeId=X</code> on launch — store the <code className="font-mono">syncTimestamp</code></li>
+              <li>On next open call <code className="font-mono">/api/pos/sync?storeId=X&since=T</code> for delta only</li>
+              <li>Queue sales locally when offline, flush via <code className="font-mono">POST /api/sales</code> with <code className="font-mono">Idempotency-Key</code> header</li>
+              <li>Reconcile totals with <code className="font-mono">GET /api/sales?storeId=X&summary=1</code></li>
+            </ol>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* ── Payout Provider ───────────────────────────────────────────────── */}
       <Card>
