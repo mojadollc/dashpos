@@ -7,16 +7,22 @@ export async function POST(req: NextRequest) {
     if (!email || !pin) return NextResponse.json({ error: "Missing fields" }, { status: 400 })
 
     const identifier = email.toLowerCase().trim()
-    // Support login by Store ID (numeric) or email
-    // Always prefer active subscription over pending
     const isStoreId = /^\d+$/.test(identifier)
-    const sub = await prisma.customerSubscription.findFirst({
-      where: isStoreId ? { externalId: identifier } : { ownerEmail: identifier },
-      orderBy: [
-        { status: "asc" }, // "active" sorts before "pending" alphabetically
-        { createdAt: "desc" },
-      ],
+    const where = isStoreId ? { externalId: identifier } : { ownerEmail: identifier }
+
+    // Always prefer active subscription — never block login due to a pending upgrade record
+    let sub = await prisma.customerSubscription.findFirst({
+      where: { ...where, status: "active" },
+      orderBy: { createdAt: "desc" },
     })
+
+    // Fall back to most recent if no active found
+    if (!sub) {
+      sub = await prisma.customerSubscription.findFirst({
+        where,
+        orderBy: { createdAt: "desc" },
+      })
+    }
 
     if (!sub) return NextResponse.json({ error: "Store ID or email not found. Please check and try again." }, { status: 404 })
 
