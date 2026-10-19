@@ -428,8 +428,8 @@ export default function EWalletPage() {
   const { features, tier } = useSubscription()
   // Store 8807 is the admin/owner store — always has full access
   const isAdminStore = storeId === "8807"
-  // E-Load: admin store always on, others need ewallet feature flag AND gold tier
-  const canUseELoad = isAdminStore || features.ewallet === true
+  // E-Load: admin store always on, others need gold tier
+  const canUseELoad = isAdminStore || (features.ewallet === true && tier !== "basic")
   const needsUpgradeForELoad = !isAdminStore && tier === "basic"
   // HitPay payout: admin store only
   const canUseHitpay = isAdminStore
@@ -752,7 +752,7 @@ export default function EWalletPage() {
           ) : needsUpgradeForELoad ? (
             <button onClick={() => setShowUpgradeSheet(true)}
               className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-yellow-500 text-white font-bold text-sm shadow-lg shadow-yellow-500/25 hover:bg-yellow-600 transition-colors">
-              <Zap className="h-4 w-4" />E-Load
+              <Zap className="h-4 w-4" />E-Load <span className="text-[10px] font-black bg-yellow-700/40 px-1.5 py-0.5 rounded-full">⚡ Gold</span>
             </button>
           ) : null}
           {canUseELoad && gbitsBalance != null && (
