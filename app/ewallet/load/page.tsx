@@ -210,14 +210,14 @@ export default function ELoadPage() {
       })
       const data = await res.json()
       if (data.checkoutUrl) {
-        window.open(data.checkoutUrl, "_blank")
         setShowTopup(false)
+        window.location.href = data.checkoutUrl
       } else {
         setError(data.error || "Failed to create payment link")
+        setTopupLoading(false)
       }
     } catch {
       setError("Network error")
-    } finally {
       setTopupLoading(false)
     }
   }
