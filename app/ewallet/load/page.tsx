@@ -166,17 +166,15 @@ export default function ELoadPage() {
     loadSkus()
 
     if (isAdminStore) {
-      // Admin store: show GBits API balance
       fetch(`/api/eload?action=balance&storeId=${sid}`)
         .then(r => r.json())
-        .then(data => { if (data.balance != null) setGbitsApiBalance(data.balance) })
-        .catch(() => {})
+        .then(data => { setGbitsApiBalance(data.balance ?? 0) })
+        .catch(() => { setGbitsApiBalance(0) })
     } else {
-      // Gold plan stores: show per-store topup wallet balance
       fetch(`/api/eload-wallet?storeId=${sid}`)
         .then(r => r.json())
-        .then(data => { if (data.balance != null) setWalletBalance(data.balance) })
-        .catch(() => {})
+        .then(data => { setWalletBalance(data.balance ?? 0) })
+        .catch(() => { setWalletBalance(0) })
     }
 
     fetch(`/api/commission-settings?storeId=${sid}`)
@@ -190,12 +188,12 @@ export default function ELoadPage() {
     if (isAdminStore) {
       fetch(`/api/eload?action=balance&storeId=${sid}`)
         .then(r => r.json())
-        .then(data => { if (data.balance != null) setGbitsApiBalance(data.balance) })
+        .then(data => { setGbitsApiBalance(data.balance ?? 0) })
         .catch(() => {})
     } else {
       fetch(`/api/eload-wallet?storeId=${sid}`)
         .then(r => r.json())
-        .then(data => { if (data.balance != null) setWalletBalance(data.balance) })
+        .then(data => { setWalletBalance(data.balance ?? 0) })
         .catch(() => {})
     }
   }
