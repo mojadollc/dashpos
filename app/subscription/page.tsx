@@ -68,6 +68,10 @@ function SubscriptionContent() {
   const [submitting, setSubmitting] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
 
+  // Detect if user is already logged in
+  const existingExtId = typeof window !== "undefined" ? localStorage.getItem("pos_ext_id") : null
+  const [existingSub, setExistingSub] = useState<{ ownerName: string; ownerEmail: string; storeName: string; phone: string; businessType: string; tier: string } | null>(null)
+
   useEffect(() => {
     fetch("/api/management/plans")
       .then(r => r.json())
@@ -75,87 +79,118 @@ function SubscriptionContent() {
       .finally(() => setLoading(false))
   }, [])
 
+  useEffect(() => {
+    if (!existingExtId) return
+    fetch(`/api/subscription?externalId=${existingExtId}`)
+      .then(r => r.json())
+      .then(({ data }) => {
+        if (data?.ownerEmail) {
+          setExistingSub({
+            ownerName: data.ownerName || "",
+            ownerEmail: data.ownerEmail || "",
+            storeName: data.storeName || "",
+            phone: data.phone || "",
+            businessType: data.businessType || "retail",
+            tier: data.tier || "basic",
+          })
+        }
+      })
+      .catch(() => {})
+  }, [existingExtId])
+
   const openCheckout = (plan: SubscriptionPlan) => {
     setSelectedPlan(plan)
-    setForm({ ...EMPTY_FORM, referralCode: refCode })
+    if (existingSub) {
+      // Logged-in user upgrading — skip form, go straight to payment
+      setForm({
+        ownerName: existingSub.ownerName,
+        ownerEmail: existingSub.ownerEmail,
+        storeName: existingSub.storeName,
+        phone: existingSub.phone,
+        businessType: existingSub.businessType,
+        referralCode: refCode,
+      })
+      if (plan.price > 0) {
+        submitPayment(plan, {
+          ownerName: existingSub.ownerName,
+          ownerEmail: existingSub.ownerEmail,
+          storeName: existingSub.storeName,
+          phone: existingSub.phone,
+          businessType: existingSub.businessType,
+          referralCode: refCode,
+        })
+        return
+      }
+    } else {
+      setForm({ ...EMPTY_FORM, referralCode: refCode })
+    }
     setDialogOpen(true)
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!selectedPlan) return
-
-    if (!form.ownerName.trim() || !form.ownerEmail.trim() || !form.storeName.trim()) {
-      toast({ title: "Please fill in all required fields", variant: "destructive" })
-      return
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(form.ownerEmail)) {
-      toast({ title: "Please enter a valid email address", variant: "destructive" })
-      return
-    }
-
+  const submitPayment = async (plan: SubscriptionPlan, f: CheckoutForm) => {
     setSubmitting(true)
     try {
-      // Handle FREE plan differently
-      if (selectedPlan.price === 0) {
+      if (plan.price === 0) {
         const res = await fetch("/api/create-free-subscription", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            planId: selectedPlan.id,
-            planName: selectedPlan.name,
-            ownerName: form.ownerName.trim(),
-            ownerEmail: form.ownerEmail.trim(),
-            storeName: form.storeName.trim(),
-            phone: form.phone.trim(),
-            businessType: form.businessType,
-            referralCode: form.referralCode.trim() || undefined,
+            planId: plan.id,
+            planName: plan.name,
+            ownerName: f.ownerName.trim(),
+            ownerEmail: f.ownerEmail.trim(),
+            storeName: f.storeName.trim(),
+            phone: f.phone.trim(),
+            businessType: f.businessType,
+            referralCode: f.referralCode.trim() || undefined,
           }),
         })
-
         const data = await res.json()
-
-        if (!res.ok) {
-          throw new Error(data.error || "Failed to create free subscription")
-        }
-
-        // Store the external ID and redirect to success
+        if (!res.ok) throw new Error(data.error || "Failed to create free subscription")
         localStorage.setItem("pos_ext_id", data.externalId)
         window.location.href = `/payment/success?ext=${data.externalId}`
         return
       }
 
-      // Handle paid plans with Xendit
-      const res = await fetch("/api/xendit/create-invoice", {
+      // Paid plan — use PayMongo payment link
+      const res = await fetch("/api/paymongo/create-link", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          planId: selectedPlan.id,
-          planName: selectedPlan.name,
-          planPrice: selectedPlan.price,
-          ownerName: form.ownerName.trim(),
-          ownerEmail: form.ownerEmail.trim(),
-          storeName: form.storeName.trim(),
-          phone: form.phone.trim(),
-          businessType: form.businessType,
-          referralCode: form.referralCode.trim() || undefined,
+          planId: plan.id,
+          planName: plan.name,
+          planPrice: plan.price,
+          ownerName: f.ownerName.trim(),
+          ownerEmail: f.ownerEmail.trim(),
+          storeName: f.storeName.trim(),
+          phone: f.phone.trim(),
+          businessType: f.businessType,
+          referralCode: f.referralCode.trim() || undefined,
+          externalId: existingExtId || undefined,
         }),
       })
-
       const data = await res.json()
-
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to create payment invoice")
-      }
-
-      // Redirect to Xendit hosted payment page
-      window.location.href = data.invoiceUrl
+      if (!res.ok) throw new Error(data.error || "Failed to create payment link")
+      window.location.href = data.paymentUrl
     } catch (err: any) {
       toast({ title: "Error", description: err.message, variant: "destructive" })
       setSubmitting(false)
     }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedPlan) return
+    if (!form.ownerName.trim() || !form.ownerEmail.trim() || !form.storeName.trim()) {
+      toast({ title: "Please fill in all required fields", variant: "destructive" })
+      return
+    }
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(form.ownerEmail)) {
+      toast({ title: "Please enter a valid email address", variant: "destructive" })
+      return
+    }
+    await submitPayment(selectedPlan, form)
   }
 
   if (loading) {
@@ -190,7 +225,7 @@ function SubscriptionContent() {
           </p>
           <div className="flex items-center justify-center gap-2 mt-4 text-sm text-muted-foreground">
             <ShieldCheck className="h-4 w-4 text-green-500" />
-            Secured by Xendit — trusted Philippine payment gateway
+            Secured by PayMongo — trusted Philippine payment gateway
           </div>
         </div>
 
@@ -246,8 +281,12 @@ function SubscriptionContent() {
                       className="w-full"
                       variant={isPopular ? "default" : "outline"}
                       onClick={() => openCheckout(plan)}
+                      disabled={submitting}
                     >
-                      {plan.price === 0 ? "Get Started Free" : "Subscribe Now"} <ArrowRight className="h-4 w-4 ml-1" />
+                      {submitting && selectedPlan?.id === plan.id
+                        ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Processing...</>
+                        : plan.price === 0 ? "Get Started Free" : existingSub ? "Upgrade Now" : "Subscribe Now"
+                      } {!(submitting && selectedPlan?.id === plan.id) && <ArrowRight className="h-4 w-4 ml-1" />}
                     </Button>
                   </CardContent>
                 </Card>
@@ -259,7 +298,7 @@ function SubscriptionContent() {
         {/* Trust badges */}
         <div className="mt-16 grid gap-6 md:grid-cols-3 text-center">
           {[
-            { icon: "🔒", title: "Secure Payments", desc: "Powered by Xendit. Pay via GCash, Maya, credit/debit card, OTC, and more." },
+            { icon: "🔒", title: "Secure Payments", desc: "Powered by PayMongo. Pay via GCash, Maya, credit/debit card, and more." },
             { icon: "📱", title: "Works on Any Device", desc: "Use on mobile, tablet, or desktop. Install as a PWA app offline-ready." },
             { icon: "🤝", title: "Local Support", desc: "Filipino-built POS system. Support in English & Filipino." },
           ].map(item => (
@@ -290,7 +329,7 @@ function SubscriptionContent() {
               Subscribe to {selectedPlan?.name} Plan
             </DialogTitle>
             <DialogDescription>
-              {selectedPlan?.price === 0 ? "Free forever • No credit card required" : `₱${selectedPlan?.price.toLocaleString()}/month`} • Fill in your details to proceed{selectedPlan?.price === 0 ? "" : " to payment"}.
+              {selectedPlan?.price === 0 ? "Free forever • No credit card required" : `₱${selectedPlan?.price.toLocaleString()}/month`} • Fill in your details to proceed{selectedPlan?.price === 0 ? "" : " to PayMongo payment"}.
             </DialogDescription>
           </DialogHeader>
 
@@ -384,7 +423,7 @@ function SubscriptionContent() {
             ) : (
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <ShieldCheck className="h-3.5 w-3.5 text-green-500 shrink-0" />
-                You'll be redirected to Xendit's secure payment page. Accepts GCash, Maya, cards & more.
+                You'll be redirected to PayMongo's secure payment page. Accepts GCash, Maya, cards & more.
               </div>
             )}
 
