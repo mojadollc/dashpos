@@ -18,8 +18,9 @@ import { useSubscription } from "@/hooks/use-subscription"
 import { useAuth } from "@/hooks/use-auth"
 import { BranchManager } from "@/components/branch-manager"
 import { getStoreId } from "@/lib/store-id"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import type { SubscriptionFeatures } from "@/lib/firebase/types"
+import { Suspense } from "react"
 
 const PH_REGIONS = [
   "NCR", "CAR", "Region I", "Region II", "Region III", "Region IV-A",
@@ -77,10 +78,34 @@ function Section({ children }: { children: React.ReactNode }) {
 }
 
 export default function SettingsPage() {
+  return (
+    <Suspense>
+      <SettingsContent />
+    </Suspense>
+  )
+}
+
+function SettingsContent() {
   const { toast } = useToast()
   const { tier, features, isActive, endDate, storeName: subStoreName } = useSubscription()
   const { user, logout } = useAuth()
   const router = useRouter()
+  const searchParams = useSearchParams()
+
+  // Show Gold upgrade toast when redirected from payment success
+  useEffect(() => {
+    const upgraded = searchParams.get("upgraded")
+    if (upgraded && upgraded !== "basic") {
+      const label = upgraded.charAt(0).toUpperCase() + upgraded.slice(1)
+      toast({
+        title: `⭐ You're now on the ${label} Plan!`,
+        description: "All premium features are now unlocked for your store.",
+        duration: 6000,
+      })
+      // Remove param from URL without reload
+      router.replace("/settings")
+    }
+  }, [])
 
   const [storeName, setStoreName] = useState(DEFAULT_STORE_NAME)
   const [storeNameInput, setStoreNameInput] = useState(DEFAULT_STORE_NAME)

@@ -35,28 +35,61 @@ export async function POST(req: NextRequest) {
   }
 
   const type = event?.data?.attributes?.type as string
-  // We care about link.payment.paid
   if (type !== "link.payment.paid") return NextResponse.json({ ok: true })
 
   const linkId = event?.data?.attributes?.data?.attributes?.links?.[0]?.id as string | undefined
   if (!linkId) return NextResponse.json({ ok: true })
 
-  // Find the pending topup
+  // ── 1. E-Load topup ──────────────────────────────────────────────────────
   const topup = await prisma.eloadTopup.findUnique({ where: { paymongoId: linkId } })
-  if (!topup || topup.status === "paid") return NextResponse.json({ ok: true })
+  if (topup && topup.status !== "paid") {
+    await prisma.$transaction([
+      prisma.eloadWallet.upsert({
+        where: { storeId: topup.storeId },
+        create: { storeId: topup.storeId, balance: topup.amount },
+        update: { balance: { increment: topup.amount } },
+      }),
+      prisma.eloadTopup.update({ where: { id: topup.id }, data: { status: "paid" } }),
+    ])
+    return NextResponse.json({ ok: true })
+  }
 
-  // Credit wallet and mark topup paid in a transaction
-  await prisma.$transaction([
-    prisma.eloadWallet.upsert({
-      where: { storeId: topup.storeId },
-      create: { storeId: topup.storeId, balance: topup.amount },
-      update: { balance: { increment: topup.amount } },
-    }),
-    prisma.eloadTopup.update({
-      where: { id: topup.id },
-      data: { status: "paid" },
-    }),
-  ])
+  // ── 2. Subscription upgrade payment ──────────────────────────────────────
+  const sub = await prisma.customerSubscription.findFirst({ where: { xenditInvoiceId: linkId } })
+  if (sub && sub.status !== "active") {
+    const now = new Date()
+    const endDate = new Date(now.getFullYear() + 1, now.getMonth(), now.getDate())
+
+    await prisma.$transaction(async (tx) => {
+      await tx.customerSubscription.update({
+        where: { id: sub.id },
+        data: { status: "active", xenditPaymentStatus: "PAID", startDate: now, endDate },
+      })
+      // Ensure owner user exists (for new signups via PayMongo link)
+      const existingOwner = await tx.storeUser.findFirst({ where: { externalId: sub.externalId, role: "owner" } })
+      if (!existingOwner) {
+        const ownerPin = String(Math.floor(100000 + Math.random() * 900000))
+        const username = sub.ownerName.trim().split(" ")[0].toLowerCase().replace(/[^a-z0-9]/g, "")
+        await tx.storeUser.create({
+          data: { externalId: sub.externalId, name: sub.ownerName, username, pin: ownerPin, role: "owner", isActive: true },
+        })
+      }
+    })
+
+    // Send welcome/upgrade email
+    try {
+      const plan = sub.planId ? await prisma.subscriptionPlan.findUnique({ where: { id: sub.planId } }) : null
+      await fetch(`${process.env.NEXT_PUBLIC_APP_URL}/api/send-welcome`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ownerName: sub.ownerName, ownerEmail: sub.ownerEmail, storeName: sub.storeName,
+          storeId: sub.externalId, planName: plan?.name ?? "Gold", planPrice: plan?.price ?? 0,
+          appUrl: process.env.NEXT_PUBLIC_APP_URL,
+        }),
+      })
+    } catch {}
+  }
 
   return NextResponse.json({ ok: true })
 }

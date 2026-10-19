@@ -2,11 +2,13 @@
 
 import { useEffect, useState, useRef, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
-import { CheckCircle, Loader2, LogIn, ArrowRight } from "lucide-react"
+import { CheckCircle, Loader2, LogIn, ArrowRight, Star } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { useAuth } from "@/hooks/use-auth"
+
+const LS_KEY = "pos_subscription_v2"
 
 function SuccessContent() {
   const params = useSearchParams()
@@ -17,14 +19,20 @@ function SuccessContent() {
   const [activated, setActivated] = useState(false)
   const [loading, setLoading] = useState(true)
   const [autoLogging, setAutoLogging] = useState(false)
+  const [isUpgrade, setIsUpgrade] = useState(false)
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     if (!ext) { setLoading(false); return }
+
+    // Detect if this is an upgrade (user was already logged in)
+    const prevExtId = localStorage.getItem("pos_ext_id")
+    if (prevExtId && prevExtId === ext) setIsUpgrade(true)
+
     localStorage.setItem("pos_ext_id", ext)
 
     let attempts = 0
-    const MAX_ATTEMPTS = 20 // ~60 seconds
+    const MAX_ATTEMPTS = 20
 
     const poll = async () => {
       try {
@@ -34,60 +42,60 @@ function SuccessContent() {
 
         if (data) {
           setSubData(data)
-
-          if (data.storeName) {
-            localStorage.setItem("storeName", data.storeName)
-            window.dispatchEvent(new Event("storename"))
-          }
-          if (data.businessType) {
-            localStorage.setItem("businessType", data.businessType)
-            window.dispatchEvent(new Event("businesstype"))
-          }
+          if (data.storeName) { localStorage.setItem("storeName", data.storeName); window.dispatchEvent(new Event("storename")) }
+          if (data.businessType) { localStorage.setItem("businessType", data.businessType); window.dispatchEvent(new Event("businesstype")) }
 
           if (data.status === "active") {
             setActivated(true)
             setLoading(false)
-            autoLoginOwner(data, ext)
+
+            // Update subscription cache so UI reflects new tier immediately
+            try {
+              const endDate = data.endDate ? new Date(data.endDate) : null
+              localStorage.setItem(LS_KEY, JSON.stringify({
+                loading: false, isActive: true,
+                tier: data.tier ?? "basic",
+                features: data.features ?? {},
+                storeName: data.storeName ?? null,
+                businessType: data.businessType ?? null,
+                ownerName: data.ownerName ?? null,
+                ownerEmail: data.ownerEmail ?? null,
+                endDate: endDate?.toISOString() ?? null,
+                externalId: ext,
+              }))
+            } catch {}
+
+            autoLoginAndRedirect(data, ext)
             return
           }
         }
       } catch {}
 
       attempts++
-      if (attempts < MAX_ATTEMPTS) {
-        pollRef.current = setTimeout(poll, 3000)
-      } else {
-        setLoading(false)
-      }
+      if (attempts < MAX_ATTEMPTS) pollRef.current = setTimeout(poll, 3000)
+      else setLoading(false)
     }
     poll()
-
     return () => { if (pollRef.current) clearTimeout(pollRef.current) }
   }, [ext])
 
-  const autoLoginOwner = async (sub: any, storeId: string) => {
+  const autoLoginAndRedirect = async (sub: any, storeId: string) => {
     setAutoLogging(true)
     try {
       const res = await fetch(`/api/store-owner?externalId=${storeId}`)
       const json = await res.json()
       const owner = json.data
-      if (!owner) return
+      if (owner) login(owner)
 
-      localStorage.setItem("pos_subscription", JSON.stringify({
-        loading: false,
-        isActive: true,
-        tier: sub.tier ?? "basic",
-        features: sub.features ?? {},
-        storeName: sub.storeName ?? null,
-        businessType: sub.businessType ?? null,
-        ownerName: sub.ownerName ?? null,
-        ownerEmail: sub.ownerEmail ?? null,
-        endDate: sub.endDate ?? null,
-        externalId: storeId,
-      }))
-
-      login(owner)
-      setTimeout(() => router.push("/pos"), 2000)
+      // Upgrade: go to settings with upgrade flag so it shows the Gold toast
+      const wasUpgrade = localStorage.getItem("pos_ext_id") === storeId && sub.tier !== "basic"
+      setTimeout(() => {
+        if (wasUpgrade || isUpgrade) {
+          router.push(`/settings?upgraded=${sub.tier ?? "gold"}`)
+        } else {
+          router.push("/pos")
+        }
+      }, 2000)
     } catch (err) {
       console.error("Auto-login failed:", err)
     } finally {
@@ -99,22 +107,35 @@ function SuccessContent() {
     ? subData.ownerName.split(" ")[0].toLowerCase().replace(/[^a-z0-9]/g, "")
     : null
 
+  const isGoldUpgrade = activated && (subData?.tier === "gold" || subData?.tier === "enterprise")
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4 py-12">
       <div className="w-full max-w-md space-y-4">
         <Card>
           <CardHeader className="text-center">
-            <div className={`mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full ${activated ? "bg-green-100" : "bg-yellow-100"}`}>
-              {activated
+            <div className={`mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full ${
+              isGoldUpgrade ? "bg-yellow-100" : activated ? "bg-green-100" : "bg-yellow-100"
+            }`}>
+              {isGoldUpgrade
+                ? <Star className="h-9 w-9 text-yellow-500 fill-yellow-400" />
+                : activated
                 ? <CheckCircle className="h-9 w-9 text-green-600" />
                 : <Loader2 className="h-9 w-9 text-yellow-600 animate-spin" />
               }
             </div>
-            <CardTitle className={`text-2xl ${activated ? "text-green-700" : "text-yellow-700"}`}>
-              {activated ? "Payment Successful!" : "Processing Payment..."}
+            <CardTitle className={`text-2xl ${
+              isGoldUpgrade ? "text-yellow-700" : activated ? "text-green-700" : "text-yellow-700"
+            }`}>
+              {isGoldUpgrade
+                ? `⭐ Welcome to ${subData?.tier?.charAt(0).toUpperCase() + subData?.tier?.slice(1)} Plan!`
+                : activated ? "Payment Successful!" : "Processing Payment..."
+              }
             </CardTitle>
             <CardDescription className="text-base">
-              {activated
+              {isGoldUpgrade
+                ? "Your plan has been upgraded. All Gold features are now unlocked."
+                : activated
                 ? "Your subscription is active. Redirecting you to your store..."
                 : "Waiting for payment confirmation. This usually takes a few seconds."
               }
@@ -128,8 +149,18 @@ function SuccessContent() {
             )}
 
             {activated && (
-              <div className="flex items-center justify-center gap-2 py-2 text-green-700 text-sm font-medium">
-                <Loader2 className="h-4 w-4 animate-spin" /> Logging you in automatically...
+              <div className="flex items-center justify-center gap-2 py-2 text-sm font-medium" style={{ color: isGoldUpgrade ? "#b45309" : "#15803d" }}>
+                <Loader2 className="h-4 w-4 animate-spin" /> {isGoldUpgrade ? "Redirecting to your account..." : "Logging you in automatically..."}
+              </div>
+            )}
+
+            {isGoldUpgrade && activated && (
+              <div className="rounded-xl bg-yellow-50 border border-yellow-200 px-4 py-3 space-y-1.5">
+                {["E-Load (Globe, Smart, TNT…)", "Game Pins & Cable top-ups", "All premium features unlocked"].map(f => (
+                  <div key={f} className="flex items-center gap-2 text-sm text-yellow-800">
+                    <span className="text-yellow-500 font-bold">✓</span> {f}
+                  </div>
+                ))}
               </div>
             )}
 
@@ -147,7 +178,7 @@ function SuccessContent() {
               </div>
             )}
 
-            {ownerUsername && !loading && (
+            {ownerUsername && !loading && !isUpgrade && (
               <div className="rounded-lg border border-primary/30 bg-primary/5 p-4 space-y-3">
                 <p className="font-semibold text-sm flex items-center gap-2">
                   <LogIn className="h-4 w-4 text-primary" /> Your Login Credentials
@@ -162,36 +193,27 @@ function SuccessContent() {
                     <span className="font-mono font-medium">(check your email)</span>
                   </div>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  ⚠️ Save these credentials. Your PIN was sent to your email.
-                </p>
+                <p className="text-xs text-muted-foreground">⚠️ Save these credentials. Your PIN was sent to your email.</p>
               </div>
             )}
 
             {ext && (
-              <p className="text-xs text-muted-foreground bg-muted rounded px-3 py-2 font-mono break-all text-center">
-                Ref: {ext}
-              </p>
+              <p className="text-xs text-muted-foreground bg-muted rounded px-3 py-2 font-mono break-all text-center">Ref: {ext}</p>
             )}
 
             {!loading && !autoLogging && (
               <div className="flex flex-col gap-2 pt-1">
                 {activated ? (
-                  <Link href="/pos">
-                    <Button className="w-full">
-                      <ArrowRight className="h-4 w-4 mr-2" /> Go to Your Store
+                  <Link href={isUpgrade || isGoldUpgrade ? "/settings" : "/pos"}>
+                    <Button className={`w-full ${isGoldUpgrade ? "bg-yellow-500 hover:bg-yellow-600 text-white" : ""}`}>
+                      <ArrowRight className="h-4 w-4 mr-2" />
+                      {isGoldUpgrade ? "Go to My Account" : "Go to Your Store"}
                     </Button>
                   </Link>
                 ) : (
                   <>
-                    <Link href="/dashboard">
-                      <Button className="w-full">
-                        <LogIn className="h-4 w-4 mr-2" /> Login to Dashboard
-                      </Button>
-                    </Link>
-                    <p className="text-xs text-muted-foreground text-center">
-                      If activation is taking long, try logging in manually. Your account will be ready shortly.
-                    </p>
+                    <Link href="/dashboard"><Button className="w-full"><LogIn className="h-4 w-4 mr-2" /> Login to Dashboard</Button></Link>
+                    <p className="text-xs text-muted-foreground text-center">If activation is taking long, try logging in manually.</p>
                   </>
                 )}
               </div>

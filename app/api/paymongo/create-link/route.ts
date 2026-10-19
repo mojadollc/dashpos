@@ -50,6 +50,10 @@ export async function POST(req: NextRequest) {
             amount: Math.round(planPrice * 100),
             description: `${planName} Plan — Monthly Subscription`,
             remarks: `Store: ${storeName} | Email: ${ownerEmail}`,
+            redirect: {
+              success: `${appUrl}/payment/success?ext=${externalId}`,
+              failed: `${appUrl}/payment/failed?ext=${externalId}`,
+            },
           },
         },
       }),

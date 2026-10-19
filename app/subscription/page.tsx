@@ -69,7 +69,7 @@ function SubscriptionContent() {
   const [dialogOpen, setDialogOpen] = useState(false)
 
   // Detect if user is already logged in
-  const existingExtId = typeof window !== "undefined" ? localStorage.getItem("pos_ext_id") : null
+  const [existingExtId, setExistingExtId] = useState<string | null>(null)
   const [existingSub, setExistingSub] = useState<{ ownerName: string; ownerEmail: string; storeName: string; phone: string; businessType: string; tier: string } | null>(null)
 
   useEffect(() => {
@@ -77,11 +77,11 @@ function SubscriptionContent() {
       .then(r => r.json())
       .then(({ data: p }) => setPlans((p ?? []).filter((pl: any) => pl.isActive)))
       .finally(() => setLoading(false))
-  }, [])
 
-  useEffect(() => {
-    if (!existingExtId) return
-    fetch(`/api/subscription?externalId=${existingExtId}`)
+    const extId = localStorage.getItem("pos_ext_id")
+    if (!extId) return
+    setExistingExtId(extId)
+    fetch(`/api/subscription?externalId=${extId}`)
       .then(r => r.json())
       .then(({ data }) => {
         if (data?.ownerEmail) {
@@ -96,13 +96,13 @@ function SubscriptionContent() {
         }
       })
       .catch(() => {})
-  }, [existingExtId])
+  }, [])
 
   const openCheckout = (plan: SubscriptionPlan) => {
     setSelectedPlan(plan)
-    if (existingSub) {
-      // Logged-in user upgrading — skip form, go straight to payment
-      setForm({
+    if (existingSub && plan.price > 0) {
+      // Logged-in user upgrading paid plan — skip form, go straight to payment
+      submitPayment(plan, {
         ownerName: existingSub.ownerName,
         ownerEmail: existingSub.ownerEmail,
         storeName: existingSub.storeName,
@@ -110,20 +110,12 @@ function SubscriptionContent() {
         businessType: existingSub.businessType,
         referralCode: refCode,
       })
-      if (plan.price > 0) {
-        submitPayment(plan, {
-          ownerName: existingSub.ownerName,
-          ownerEmail: existingSub.ownerEmail,
-          storeName: existingSub.storeName,
-          phone: existingSub.phone,
-          businessType: existingSub.businessType,
-          referralCode: refCode,
-        })
-        return
-      }
-    } else {
-      setForm({ ...EMPTY_FORM, referralCode: refCode })
+      return
     }
+    setForm(existingSub
+      ? { ownerName: existingSub.ownerName, ownerEmail: existingSub.ownerEmail, storeName: existingSub.storeName, phone: existingSub.phone, businessType: existingSub.businessType, referralCode: refCode }
+      : { ...EMPTY_FORM, referralCode: refCode }
+    )
     setDialogOpen(true)
   }
 
