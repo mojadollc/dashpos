@@ -13,7 +13,6 @@ type Step = "identifier" | "pin" | "forgot"
 type LoginMode = "owner" | "staff"
 
 export default function LoginPage() {
-  const router = useRouter()
   const { toast } = useToast()
   const { login } = useAuth()
 
@@ -78,7 +77,7 @@ export default function LoginPage() {
       }
       if (user.updatedAt) localStorage.setItem("pos_auth_ts", String(new Date(user.updatedAt).getTime()))
       login(user)
-      router.push("/pos")
+      window.location.href = "/pos"
     } catch (err: any) {
       toast({ title: "Login failed", description: err.message, variant: "destructive" })
     } finally {
@@ -123,7 +122,7 @@ export default function LoginPage() {
 
       if (user.updatedAt) localStorage.setItem("pos_auth_ts", String(new Date(user.updatedAt).getTime()))
       login(user)
-      router.push("/pos")
+      window.location.href = "/pos"
     } catch (err: any) {
       toast({ title: "Login failed", description: err.message, variant: "destructive" })
     } finally {
