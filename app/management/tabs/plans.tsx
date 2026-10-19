@@ -14,11 +14,14 @@ import { useToast } from "@/hooks/use-toast"
 import type { SubscriptionPlan, CustomerSubscription, SubscriptionFeatures, SubscriptionTier } from "@/lib/firebase/types"
 
 const FEATURE_LABELS: Record<keyof SubscriptionFeatures, string> = {
-  pos: "POS System", inventory: "Inventory", ewallet: "E-Wallet", reports: "Reports",
+  pos: "POS System", inventory: "Inventory", ewallet: "E-Wallet / E-Load", reports: "Reports",
   loyalty: "Loyalty Program", utang: "Utang / Credit", aiRestock: "AI Restock",
   multiUser: "Multi-User", exportData: "Export Data", marketIntelligence: "Market Intelligence",
   delivery: "Online Delivery",
 }
+
+// Features that require Gold tier or above
+const GOLD_REQUIRED_FEATURES = new Set<keyof SubscriptionFeatures>(["ewallet"])
 
 const TIER_COLORS: Record<SubscriptionTier, string> = {
   basic: "bg-slate-100 text-slate-700",
@@ -158,6 +161,9 @@ export function PlansTab({ plans, customers, onRefresh }: Props) {
                       ? <Check className="h-3 w-3 text-green-500 shrink-0" />
                       : <X className="h-3 w-3 text-slate-300 shrink-0" />}
                     <span className={plan.features[f] ? "text-slate-700" : "text-slate-400"}>{FEATURE_LABELS[f]}</span>
+                    {GOLD_REQUIRED_FEATURES.has(f) && (
+                      <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-yellow-100 text-yellow-700 ml-auto">Gold</span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -222,6 +228,9 @@ export function PlansTab({ plans, customers, onRefresh }: Props) {
                       onCheckedChange={v => setForm(p => ({ ...p, features: { ...(p.features as SubscriptionFeatures), [f]: v } }))}
                     />
                     <span className="text-sm">{FEATURE_LABELS[f]}</span>
+                    {GOLD_REQUIRED_FEATURES.has(f) && (
+                      <span className="text-[9px] font-bold px-1 py-0.5 rounded bg-yellow-100 text-yellow-700">Gold</span>
+                    )}
                   </div>
                 ))}
               </div>

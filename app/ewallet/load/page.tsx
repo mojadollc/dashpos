@@ -88,6 +88,9 @@ export default function ELoadPage() {
   const [error, setError] = useState("")
   const [commSettings, setCommSettings] = useState<CommissionSettings | null>(null)
   const [walletBalance, setWalletBalance] = useState<number | null>(null)
+  const [topupLoading, setTopupLoading] = useState(false)
+  const [topupAmount, setTopupAmount] = useState("500")
+  const [showTopup, setShowTopup] = useState(false)
   const [pressedKey, setPressedKey] = useState<string | null>(null)
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const storeName = useRef("")  // populated in useEffect to avoid SSR mismatch
@@ -140,8 +143,6 @@ export default function ELoadPage() {
   useEffect(() => {
     const sid = getStoreId()
     storeName.current = localStorage.getItem("storeName") || "Payroo POS"
-    const cached = localStorage.getItem("gbits_balance")
-    if (cached) setWalletBalance(parseFloat(cached))
 
     // Seed from sessionStorage cache immediately (avoids spinner on revisit)
     const cachedSkus = readSkuCache(sid)
@@ -156,15 +157,10 @@ export default function ELoadPage() {
     // If no cache, do full load; otherwise just background refresh
     loadSkus()
 
-    // Fetch fresh balance from DB in background (localStorage already seeded walletBalance)
-    fetch(`/api/eload?storeId=${sid}&action=balance`)
+    // Fetch per-store eload wallet balance
+    fetch(`/api/eload-wallet?storeId=${sid}`)
       .then(r => r.json())
-      .then(data => {
-        if (data.balance != null) {
-          setWalletBalance(data.balance)
-          localStorage.setItem("gbits_balance", String(data.balance))
-        }
-      })
+      .then(data => { if (data.balance != null) setWalletBalance(data.balance) })
       .catch(() => {})
 
     fetch(`/api/commission-settings?storeId=${sid}`)
@@ -175,15 +171,34 @@ export default function ELoadPage() {
 
   const refreshBalance = async () => {
     const sid = getStoreId()
-    fetch(`/api/eload?storeId=${sid}&action=balance`)
+    fetch(`/api/eload-wallet?storeId=${sid}`)
       .then(r => r.json())
-      .then(data => {
-        if (data.balance != null) {
-          setWalletBalance(data.balance)
-          localStorage.setItem("gbits_balance", String(data.balance))
-        }
-      })
+      .then(data => { if (data.balance != null) setWalletBalance(data.balance) })
       .catch(() => {})
+  }
+
+  const handleTopup = async () => {
+    const amt = parseFloat(topupAmount)
+    if (!amt || amt < 50) return
+    setTopupLoading(true)
+    try {
+      const res = await fetch("/api/eload-wallet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storeId: getStoreId(), amount: amt }),
+      })
+      const data = await res.json()
+      if (data.checkoutUrl) {
+        window.open(data.checkoutUrl, "_blank")
+        setShowTopup(false)
+      } else {
+        setError(data.error || "Failed to create payment link")
+      }
+    } catch {
+      setError("Network error")
+    } finally {
+      setTopupLoading(false)
+    }
   }
 
   useEffect(() => () => { if (pollRef.current) clearTimeout(pollRef.current) }, [])
@@ -258,20 +273,11 @@ export default function ELoadPage() {
 
       if (data.status === "completed") {
         setTxnId(data.txnId || "")
-        if (data.balance != null) {
-          setWalletBalance(data.balance)
-          localStorage.setItem("gbits_balance", String(data.balance))
-          window.dispatchEvent(new StorageEvent("storage", { key: "gbits_balance", newValue: String(data.balance) }))
-        }
+        // Refresh per-store wallet balance after successful load
+        refreshBalance()
         await recordEloadTransaction(data.txnId || "")
         setStep("success")
       } else if (data.status === "pending") {
-        // Save balance from pending response immediately — GBits returns it in errorCode 105
-        if (data.balance != null) {
-          setWalletBalance(data.balance)
-          localStorage.setItem("gbits_balance", String(data.balance))
-          window.dispatchEvent(new StorageEvent("storage", { key: "gbits_balance", newValue: String(data.balance) }))
-        }
         await pollStatus(data.gbitsRef || data.txnId)
       } else {
         setError(data.error || "Transaction failed.")
@@ -319,11 +325,7 @@ export default function ELoadPage() {
         const res = await fetch(`/api/eload?action=status&txnId=${id}&storeId=${storeId}`)
         const data = await res.json()
         if (data.status === "completed") {
-          if (data.balance != null) {
-            setWalletBalance(data.balance)
-            localStorage.setItem("gbits_balance", String(data.balance))
-            window.dispatchEvent(new StorageEvent("storage", { key: "gbits_balance", newValue: String(data.balance) }))
-          }
+          refreshBalance()
           setTxnId(data.txnId || id)
           await recordEloadTransaction(data.txnId || id)
           setStep("success")
@@ -354,6 +356,7 @@ export default function ELoadPage() {
   if (step === "browse") {
     const netColor = NETWORK_COLORS[selectedNetwork] || "#6366F1"
     return (
+      <>
       <div className="min-h-screen bg-gray-50 flex flex-col">
         {/* GCash-style hero header */}
         <div className="sticky top-0 z-20" style={{ background: "linear-gradient(160deg, #4f46e5 0%, #6d28d9 60%, #7c3aed 100%)" }}>
@@ -370,7 +373,7 @@ export default function ELoadPage() {
               </button>
             </div>
             <div className="text-center">
-              <p className="text-white/60 text-[11px] font-bold uppercase tracking-widest mb-0.5">GBits E-Load Balance</p>
+              <p className="text-white/60 text-[11px] font-bold uppercase tracking-widest mb-0.5">E-Load Wallet Balance</p>
               {walletBalance != null ? (
                 <p className="text-white text-[32px] font-black tracking-tight leading-none">
                   ₱{walletBalance.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -378,7 +381,13 @@ export default function ELoadPage() {
               ) : (
                 <div className="h-8 w-36 bg-white/20 rounded-xl animate-pulse mx-auto" />
               )}
-              <p className="text-white/40 text-[11px] mt-1">{storeName.current} · All Networks</p>
+              <p className="text-white/40 text-[11px] mt-1">{storeName.current}</p>
+              <button
+                onClick={() => setShowTopup(true)}
+                className="mt-2 px-4 py-1.5 rounded-full bg-white/20 text-white text-xs font-bold active:bg-white/30 transition-colors"
+              >
+                + Top Up Wallet
+              </button>
             </div>
           </div>
         </div>
@@ -466,6 +475,20 @@ export default function ELoadPage() {
 
           {/* Products */}
           <main className="flex-1 flex flex-col overflow-hidden">
+            {/* Zero balance warning */}
+            {walletBalance !== null && walletBalance <= 0 && (
+              <div className="mx-3 mt-3 bg-red-50 border border-red-200 rounded-2xl p-4 text-center">
+                <p className="text-sm font-bold text-red-700 mb-1">Insufficient Wallet Balance</p>
+                <p className="text-xs text-red-500 mb-3">Top up your E-Load wallet to start sending loads.</p>
+                <button
+                  onClick={() => setShowTopup(true)}
+                  className="px-5 py-2 rounded-xl bg-red-600 text-white text-sm font-bold"
+                >
+                  Top Up Now
+                </button>
+              </div>
+            )}
+
             {/* Search bar */}
             <div className="bg-white px-3 pt-2.5 pb-1.5">
               <input
@@ -517,8 +540,9 @@ export default function ELoadPage() {
                   {filtered.map(p => (
                     <button
                       key={p.promoId}
-                      onClick={() => handleBuy(p)}
-                      className="bg-white rounded-2xl px-4 py-3.5 border border-gray-100 shadow-sm active:scale-[0.98] transition-all text-left flex items-center gap-3"
+                      onClick={() => walletBalance && walletBalance > 0 ? handleBuy(p) : setShowTopup(true)}
+                      disabled={walletBalance !== null && walletBalance <= 0}
+                      className="bg-white rounded-2xl px-4 py-3.5 border border-gray-100 shadow-sm active:scale-[0.98] transition-all text-left flex items-center gap-3 disabled:opacity-40"
                     >
                       {/* Network logo badge */}
                       <div className="shrink-0 w-16 h-16 rounded-2xl flex items-center justify-center" style={{ backgroundColor: netColor + "18" }}>
@@ -549,7 +573,51 @@ export default function ELoadPage() {
           </main>
         </div>
       </div>
-    )
+
+      {/* Top Up Modal */}
+      {showTopup && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50">
+          <div className="bg-white rounded-t-3xl w-full max-w-md p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <p className="font-black text-gray-900 text-lg">Top Up E-Load Wallet</p>
+              <button onClick={() => setShowTopup(false)} className="text-gray-400 text-xl font-bold">&#x2715;</button>
+            </div>
+            <p className="text-xs text-gray-500">Payment via PayMongo. Funds credited after payment.</p>
+            <div>
+              <label className="text-xs font-bold text-gray-600 mb-1 block">Amount (min &#x20b1;50)</label>
+              <div className="relative">
+                <span className="absolute left-4 top-1/2 -translate-y-1/2 font-black text-gray-400">&#x20b1;</span>
+                <input
+                  type="number" min="50" step="50"
+                  value={topupAmount}
+                  onChange={e => setTopupAmount(e.target.value)}
+                  className="w-full h-14 pl-8 pr-4 rounded-2xl border border-gray-200 text-2xl font-black focus:outline-none focus:ring-2 focus:ring-indigo-300"
+                />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              {[100, 300, 500, 1000].map(amt => (
+                <button key={amt} onClick={() => setTopupAmount(String(amt))}
+                  className={`flex-1 py-2 rounded-xl text-sm font-bold border transition-all ${
+                    topupAmount === String(amt) ? "bg-indigo-600 text-white border-indigo-600" : "border-gray-200 text-gray-600"
+                  }`}>
+                  &#x20b1;{amt}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={handleTopup}
+              disabled={topupLoading || parseFloat(topupAmount) < 50}
+              className="w-full py-4 rounded-2xl bg-indigo-600 text-white font-black text-base disabled:opacity-40"
+            >
+              {topupLoading ? "Creating payment..." : `Pay via PayMongo`}
+            </button>
+            <div className="h-2" />
+          </div>
+        </div>
+      )}
+    </>
+  )
   }
 
   // ── PHONE INPUT ──────────────────────────────────────────────────────────────
@@ -793,7 +861,7 @@ export default function ELoadPage() {
         )}
         {walletBalance != null && (
           <div className="bg-indigo-50 border border-indigo-200 rounded-2xl px-5 py-3 w-full max-w-xs">
-            <p className="text-[10px] text-indigo-400 font-semibold uppercase tracking-wider mb-0.5">Remaining E-Load Balance</p>
+            <p className="text-[10px] text-indigo-400 font-semibold uppercase tracking-wider mb-0.5">E-Load Wallet Balance</p>
             <p className="text-xl font-black text-indigo-700">₱{walletBalance.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
           </div>
         )}

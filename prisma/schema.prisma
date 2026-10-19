@@ -933,6 +933,37 @@ model AdminConfig {
   @@map("admin_config")
 }
 
+// ─── E-Load Wallet (per-store balance for e-loading) ────────────────────────
+
+model EloadWallet {
+  id        String   @id @default(uuid())
+  storeId   String   @unique
+  balance   Float    @default(0)
+  updatedAt DateTime @updatedAt
+
+  topups EloadTopup[]
+
+  @@index([storeId])
+  @@map("eload_wallets")
+}
+
+model EloadTopup {
+  id              String   @id @default(uuid())
+  storeId         String
+  amount          Float
+  paymongoId      String?  @unique  // PayMongo payment_intent or link id
+  paymongoLinkUrl String?           // checkout URL to redirect user
+  status          String   @default("pending") // pending | paid | failed
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  wallet EloadWallet @relation(fields: [storeId], references: [storeId], onDelete: Cascade)
+
+  @@index([storeId])
+  @@index([paymongoId])
+  @@map("eload_topups")
+}
+
 // ─── Bill Payments ────────────────────────────────────────────────────────────
 
 model BillPayment {

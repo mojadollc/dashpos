@@ -424,11 +424,12 @@ export default function EWalletPage() {
   const allLimitRef = useRef(50)
 
   const storeId = getStoreId()
-  const { features } = useSubscription()
+  const { features, tier } = useSubscription()
   // Store 8807 is the admin/owner store — always has full access
   const isAdminStore = storeId === "8807"
-  // E-Load: admin store always on, others need ewallet feature flag
+  // E-Load: admin store always on, others need ewallet feature flag AND gold tier
   const canUseELoad = isAdminStore || features.ewallet === true
+  const needsUpgradeForELoad = !isAdminStore && tier === "basic"
   // HitPay payout: admin store only
   const canUseHitpay = isAdminStore
 
@@ -496,37 +497,22 @@ export default function EWalletPage() {
   }, [])
 
   useEffect(() => {
-    // Read cached balance from localStorage immediately (no flicker)
-    const saved = localStorage.getItem("gbits_balance")
-    if (saved != null) setGbitsBalance(parseFloat(saved))
-
-    // Fetch from DB — synced across all devices
-    const storeId = getStoreId()
-    if (storeId) {
+    // Fetch per-store eload wallet balance
+    const sid = getStoreId()
+    if (sid && canUseELoad) {
       setGbitsBalanceLoading(true)
-      fetch(`/api/eload?storeId=${storeId}&action=balance`)
+      fetch(`/api/eload-wallet?storeId=${sid}`)
         .then(r => r.json())
         .then(data => {
           if (data.balance != null) {
             setGbitsBalance(data.balance)
             setGbitsBalanceError(false)
-            localStorage.setItem("gbits_balance", String(data.balance))
           }
         })
         .catch(() => {})
         .finally(() => setGbitsBalanceLoading(false))
     }
-
-    // Listen for updates dispatched by the E-Load page after each successful buy
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === "gbits_balance" && e.newValue != null) {
-        setGbitsBalance(parseFloat(e.newValue))
-        setGbitsBalanceError(false)
-      }
-    }
-    window.addEventListener("storage", onStorage)
-    return () => window.removeEventListener("storage", onStorage)
-  }, [])
+  }, [canUseELoad])
 
   const handleLoadMore = () => {
     const next = allLimitRef.current + 50
@@ -604,7 +590,7 @@ export default function EWalletPage() {
             <div className="mt-3 bg-black/10 rounded-2xl px-4 py-2.5 flex items-center justify-between backdrop-blur-sm">
               <div className="flex items-center gap-2">
                 <Zap className="h-3.5 w-3.5 text-black/50" />
-                <p className="text-black/50 text-[11px] font-bold uppercase tracking-widest">GBits E-Load Balance</p>
+                <p className="text-black/50 text-[11px] font-bold uppercase tracking-widest">E-Load Wallet Balance</p>
               </div>
               {gbitsBalanceLoading ? (
                 <div className="h-4 w-20 bg-black/10 rounded animate-pulse" />
@@ -643,6 +629,14 @@ export default function EWalletPage() {
                 <span className="absolute -top-1 -right-1 bg-green-500 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full">LIVE</span>
               </div>
               <span className="text-[11px] font-bold text-foreground text-center leading-tight">E-Load</span>
+            </button>
+          ) : needsUpgradeForELoad ? (
+            <button onClick={() => router.push("/settings?upgrade=1")} className="flex flex-col items-center gap-2 active:scale-95 transition-transform">
+              <div className="w-14 h-14 rounded-full bg-yellow-500 flex items-center justify-center shadow-lg shadow-yellow-500/30 relative">
+                <Zap className="h-6 w-6 text-white" />
+                <span className="absolute -top-1 -right-1 bg-yellow-700 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full">GOLD</span>
+              </div>
+              <span className="text-[11px] font-bold text-yellow-700 text-center leading-tight">Upgrade</span>
             </button>
           ) : (
             <div className="flex flex-col items-center gap-2 opacity-30">
@@ -755,8 +749,14 @@ export default function EWalletPage() {
               <Zap className="h-4 w-4" />E-Load
             </button>
           )}
+          {needsUpgradeForELoad && (
+            <button onClick={() => router.push("/settings?upgrade=1")}
+              className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-yellow-500 text-white font-bold text-sm shadow-lg shadow-yellow-500/25 hover:bg-yellow-600 transition-colors">
+              <Zap className="h-4 w-4" />E-Load · Upgrade to Gold
+            </button>
+          )}
           {canUseELoad && gbitsBalance != null && (
-            <span className="text-sm text-muted-foreground">GBits: <span className="font-bold text-violet-600">₱{gbitsBalance.toFixed(2)}</span></span>
+            <span className="text-sm text-muted-foreground">Wallet: <span className="font-bold text-violet-600">₱{gbitsBalance.toFixed(2)}</span></span>
           )}
           {canUseHitpay && (
             <button onClick={fetchHitpayBalance} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-rose-600 transition-colors ml-auto">
