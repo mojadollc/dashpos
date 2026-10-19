@@ -1,16 +1,20 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db/client"
 
-export async function GET(req: NextRequest) {
-  const id = req.nextUrl.searchParams.get("id") || ""
-  const subs = await prisma.customerSubscription.findMany({
-    where: { OR: [{ externalId: id }, { ownerEmail: id }] },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, externalId: true, ownerEmail: true, status: true, tier: true, notes: true, createdAt: true },
+export async function POST(req: NextRequest) {
+  const { id, secret } = await req.json()
+  if (secret !== "payroo-fix-2024") return NextResponse.json({ error: "unauthorized" }, { status: 401 })
+
+  const updated = await prisma.customerSubscription.update({
+    where: { id },
+    data: {
+      status: "active",
+      xenditPaymentStatus: "PAID",
+      startDate: new Date(),
+      endDate: new Date(new Date().setFullYear(new Date().getFullYear() + 1)),
+      notes: "manually restored - was corrupted pending",
+    },
   })
-  const users = await prisma.storeUser.findMany({
-    where: { externalId: id },
-    select: { id: true, externalId: true, role: true, isActive: true, username: true },
-  })
-  return NextResponse.json({ subs, users })
+
+  return NextResponse.json({ ok: true, updated })
 }
