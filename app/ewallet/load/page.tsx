@@ -4,10 +4,11 @@ import { useState, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
 import {
   ChevronLeft, ChevronRight, CheckCircle, XCircle, AlertTriangle,
-  Loader2, Delete, RotateCcw, RefreshCw,
+  Loader2, Delete, RotateCcw, RefreshCw, Lock, Zap,
 } from "lucide-react"
 import type { CommissionSettings } from "@/lib/types"
 import { getStoreId } from "@/lib/store-id"
+import { useSubscription } from "@/hooks/use-subscription"
 
 type Step = "browse" | "phone" | "confirm" | "processing" | "success" | "failed"
 
@@ -73,6 +74,12 @@ function readSkuCache(storeId: string): { products: Product[]; networks: string[
 }
 
 export default function ELoadPage() {
+  const router = useRouter()
+  const { features, loading: subLoading } = useSubscription()
+  const storeId = getStoreId()
+  const isAdminStore = storeId === "8807"
+  const canUseELoad = isAdminStore || features.ewallet === true
+
   const [step, setStep] = useState<Step>("browse")
   const [products, setProducts] = useState<Product[]>([])
   const [networks, setNetworks] = useState<string[]>([])
@@ -351,6 +358,57 @@ export default function ELoadPage() {
   }
 
   const networkColor = selectedProduct ? (NETWORK_COLORS[selectedProduct.network] || "#6366F1") : "#6366F1"
+
+  // ── UPGRADE GATE
+  if (!subLoading && !canUseELoad) {
+    return (
+      <div className="min-h-screen flex flex-col" style={{ background: "linear-gradient(160deg, #4f46e5 0%, #6d28d9 60%, #7c3aed 100%)" }}>
+        <div className="px-4 pt-4 pb-2 flex items-center">
+          <button onClick={() => router.push("/ewallet")} className="flex items-center gap-1 text-sm font-bold text-white/80 active:text-white">
+            <ChevronLeft className="h-5 w-5" /> Back
+          </button>
+        </div>
+        <div className="flex-1 flex flex-col items-center justify-center px-6 text-center space-y-6">
+          <div className="relative">
+            <div className="w-24 h-24 rounded-full bg-white/10 flex items-center justify-center">
+              <Lock className="h-10 w-10 text-white/60" />
+            </div>
+            <div className="absolute -top-1 -right-1 w-8 h-8 rounded-full bg-yellow-400 flex items-center justify-center">
+              <Zap className="h-4 w-4 text-yellow-900" />
+            </div>
+          </div>
+          <div className="space-y-2">
+            <p className="text-white text-2xl font-black">Gold Plan Required</p>
+            <p className="text-white/60 text-sm leading-relaxed">
+              E-Load is available on the <span className="text-yellow-300 font-bold">Gold plan</span> and above.
+              Upgrade your account to start selling mobile loads, game pins, and cable top-ups.
+            </p>
+          </div>
+          <div className="w-full max-w-xs space-y-3">
+            <button onClick={() => router.push("/settings?upgrade=1")}
+              className="w-full py-4 rounded-2xl bg-yellow-400 text-yellow-900 font-black text-base shadow-lg active:scale-[0.98] transition-all">
+              ⚡ Upgrade to Gold
+            </button>
+            <button onClick={() => router.push("/ewallet")}
+              className="w-full py-3.5 rounded-2xl bg-white/10 text-white font-bold text-sm active:bg-white/20 transition-colors">
+              Back to E-Wallet
+            </button>
+          </div>
+          <div className="bg-white/10 rounded-2xl px-5 py-4 w-full max-w-xs text-left space-y-2">
+            <p className="text-white/80 text-xs font-black uppercase tracking-widest mb-1">Gold Plan Includes</p>
+            {["Mobile E-Load (Globe, Smart, TNT…)", "Game Pins (Roblox, Steam, ML…)", "Cable / TV top-ups (Cignal, Sky…)", "Per-store E-Load wallet & top-up"].map(f => (
+              <div key={f} className="flex items-center gap-2">
+                <div className="w-4 h-4 rounded-full bg-yellow-400 flex items-center justify-center shrink-0">
+                  <span className="text-yellow-900 text-[9px] font-black">✓</span>
+                </div>
+                <p className="text-white/70 text-xs">{f}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   // ── BROWSE ──────────────────────────────────────────────────────────────────
   if (step === "browse") {

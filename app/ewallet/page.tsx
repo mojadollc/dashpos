@@ -415,6 +415,7 @@ export default function EWalletPage() {
   const settingsLoadedRef = useRef(false)
   const [period, setPeriod] = useState<Period>("month")
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>("none")
+  const [showUpgradeSheet, setShowUpgradeSheet] = useState(false)
   const [gbitsBalance, setGbitsBalance] = useState<number | null>(null)
   const [gbitsBalanceError, setGbitsBalanceError] = useState(false)
   const [gbitsBalanceLoading, setGbitsBalanceLoading] = useState(false)
@@ -631,12 +632,12 @@ export default function EWalletPage() {
               <span className="text-[11px] font-bold text-foreground text-center leading-tight">E-Load</span>
             </button>
           ) : needsUpgradeForELoad ? (
-            <button onClick={() => router.push("/settings?upgrade=1")} className="flex flex-col items-center gap-2 active:scale-95 transition-transform">
+            <button onClick={() => setShowUpgradeSheet(true)} className="flex flex-col items-center gap-2 active:scale-95 transition-transform">
               <div className="w-14 h-14 rounded-full bg-yellow-500 flex items-center justify-center shadow-lg shadow-yellow-500/30 relative">
                 <Zap className="h-6 w-6 text-white" />
                 <span className="absolute -top-1 -right-1 bg-yellow-700 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full">GOLD</span>
               </div>
-              <span className="text-[11px] font-bold text-yellow-700 text-center leading-tight">Upgrade</span>
+              <span className="text-[11px] font-bold text-yellow-700 text-center leading-tight">E-Load</span>
             </button>
           ) : (
             <div className="flex flex-col items-center gap-2 opacity-30">
@@ -750,9 +751,9 @@ export default function EWalletPage() {
             </button>
           )}
           {needsUpgradeForELoad && (
-            <button onClick={() => router.push("/settings?upgrade=1")}
+            <button onClick={() => setShowUpgradeSheet(true)}
               className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-yellow-500 text-white font-bold text-sm shadow-lg shadow-yellow-500/25 hover:bg-yellow-600 transition-colors">
-              <Zap className="h-4 w-4" />E-Load · Upgrade to Gold
+              <Zap className="h-4 w-4" />E-Load · Gold Required
             </button>
           )}
           {canUseELoad && gbitsBalance != null && (
@@ -826,6 +827,31 @@ export default function EWalletPage() {
           ) : (
             <div className="py-8 text-center text-sm text-muted-foreground">Loading settings...</div>
           )}
+        </div>
+      </BottomSheet>
+
+      {/* Upgrade Sheet */}
+      <BottomSheet open={showUpgradeSheet} onClose={() => setShowUpgradeSheet(false)} title="Gold Plan Required" description="E-Load is a Gold plan feature">
+        <div className="space-y-4 pb-6">
+          <div className="rounded-2xl bg-yellow-50 border border-yellow-200 px-4 py-4 text-center">
+            <p className="text-3xl mb-2">⚡</p>
+            <p className="text-[14px] font-black text-yellow-900">Upgrade to Gold to use E-Load</p>
+            <p className="text-[12px] text-yellow-700 mt-1 leading-relaxed">
+              Sell mobile loads, game pins, and cable top-ups. Each store gets its own E-Load wallet topped up via PayMongo.
+            </p>
+          </div>
+          {["Mobile E-Load (Globe, Smart, TNT…)", "Game Pins (Roblox, Steam, ML…)", "Cable / TV top-ups (Cignal, Sky…)", "Per-store E-Load wallet & top-up"].map(f => (
+            <div key={f} className="flex items-center gap-3">
+              <div className="w-5 h-5 rounded-full bg-yellow-400 flex items-center justify-center shrink-0">
+                <span className="text-yellow-900 text-[10px] font-black">✓</span>
+              </div>
+              <p className="text-[13px] text-foreground">{f}</p>
+            </div>
+          ))}
+          <button onClick={() => router.push("/settings?upgrade=1")}
+            className="w-full py-4 rounded-2xl bg-yellow-400 text-yellow-900 font-black text-base shadow-lg active:scale-[0.98] transition-all">
+            ⚡ Upgrade to Gold
+          </button>
         </div>
       </BottomSheet>
 
