@@ -31,10 +31,18 @@ export async function POST(req: NextRequest) {
     const planTier = (plan?.tier ?? "basic") as any
     const planFeatures = (plan?.features ?? {}) as any
 
+    // Check if this externalId already has an ACTIVE subscription — never overwrite it
+    const activeSub = await prisma.customerSubscription.findFirst({
+      where: { externalId, status: "active" },
+    })
+
+    // For upgrades: use a separate pending record keyed by linkId, not externalId
     // Reuse existing pending link for same externalId + plan
-    const existing = await prisma.customerSubscription.findFirst({ where: { externalId, planId, status: "pending" } })
-    if (existing?.xenditPaymentUrl) {
-      return NextResponse.json({ paymentUrl: existing.xenditPaymentUrl, externalId })
+    const existingPending = await prisma.customerSubscription.findFirst({
+      where: { externalId, planId, status: "pending" },
+    })
+    if (existingPending?.xenditPaymentUrl) {
+      return NextResponse.json({ paymentUrl: existingPending.xenditPaymentUrl, externalId })
     }
 
     // Create PayMongo payment link
@@ -70,37 +78,50 @@ export async function POST(req: NextRequest) {
 
     if (!paymentUrl) return NextResponse.json({ error: "No payment URL returned" }, { status: 502 })
 
-    // Upsert subscription record
-    await prisma.customerSubscription.upsert({
-      where: { externalId },
-      create: {
-        externalId,
-        ownerName,
-        ownerEmail,
-        storeName,
-        businessType: businessType || "retail",
-        phone: phone || "",
-        planId,
-        tier: planTier,
-        features: planFeatures,
-        status: "pending",
-        xenditInvoiceId: linkId,
-        xenditPaymentStatus: "PENDING",
-        xenditPaymentUrl: paymentUrl,
-        referralCode: referralCode || "",
-        notes: `PayMongo link: ${linkId}`,
-      },
-      update: {
-        planId,
-        tier: planTier,
-        features: planFeatures,
-        status: "pending",
-        xenditInvoiceId: linkId,
-        xenditPaymentStatus: "PENDING",
-        xenditPaymentUrl: paymentUrl,
-        notes: `PayMongo link upgrade: ${linkId}`,
-      },
-    })
+    if (activeSub) {
+      // Upgrade flow: store pending record separately, keyed by linkId so webhook can find it
+      // Do NOT touch the active subscription record
+      await prisma.customerSubscription.create({
+        data: {
+          externalId: linkId, // temporary key — webhook will update the real externalId
+          ownerName,
+          ownerEmail,
+          storeName,
+          businessType: businessType || "retail",
+          phone: phone || "",
+          planId,
+          tier: planTier,
+          features: planFeatures,
+          status: "pending",
+          xenditInvoiceId: linkId,
+          xenditPaymentStatus: "PENDING",
+          xenditPaymentUrl: paymentUrl,
+          referralCode: referralCode || "",
+          notes: `upgrade_for:${externalId}`,
+        },
+      })
+    } else {
+      // New subscription
+      await prisma.customerSubscription.create({
+        data: {
+          externalId,
+          ownerName,
+          ownerEmail,
+          storeName,
+          businessType: businessType || "retail",
+          phone: phone || "",
+          planId,
+          tier: planTier,
+          features: planFeatures,
+          status: "pending",
+          xenditInvoiceId: linkId,
+          xenditPaymentStatus: "PENDING",
+          xenditPaymentUrl: paymentUrl,
+          referralCode: referralCode || "",
+          notes: `PayMongo link: ${linkId}`,
+        },
+      })
+    }
 
     return NextResponse.json({ paymentUrl, externalId, linkId })
   } catch (err) {

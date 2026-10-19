@@ -25,11 +25,11 @@ function SuccessContent() {
   useEffect(() => {
     if (!ext) { setLoading(false); return }
 
-    // Detect if this is an upgrade (user was already logged in)
+    // Detect upgrade: user already had pos_ext_id before coming here
     const prevExtId = localStorage.getItem("pos_ext_id")
-    if (prevExtId && prevExtId === ext) setIsUpgrade(true)
+    if (prevExtId) setIsUpgrade(true)
 
-    localStorage.setItem("pos_ext_id", ext)
+    // Only set pos_ext_id once payment is confirmed active (done in poll below)
 
     let attempts = 0
     const MAX_ATTEMPTS = 20
@@ -49,8 +49,8 @@ function SuccessContent() {
             setActivated(true)
             setLoading(false)
 
-            // Update subscription cache so UI reflects new tier immediately
-            try {
+            // Only now write pos_ext_id — payment is confirmed
+            localStorage.setItem("pos_ext_id", ext)
               const endDate = data.endDate ? new Date(data.endDate) : null
               localStorage.setItem(LS_KEY, JSON.stringify({
                 loading: false, isActive: true,

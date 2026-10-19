@@ -8,11 +8,14 @@ export async function POST(req: NextRequest) {
 
     const identifier = email.toLowerCase().trim()
     // Support login by Store ID (numeric) or email
+    // Always prefer active subscription over pending
+    const isStoreId = /^\d+$/.test(identifier)
     const sub = await prisma.customerSubscription.findFirst({
-      where: /^\d+$/.test(identifier)
-        ? { externalId: identifier }
-        : { ownerEmail: identifier },
-      orderBy: { createdAt: "desc" },
+      where: isStoreId ? { externalId: identifier } : { ownerEmail: identifier },
+      orderBy: [
+        { status: "asc" }, // "active" sorts before "pending" alphabetically
+        { createdAt: "desc" },
+      ],
     })
 
     if (!sub) return NextResponse.json({ error: "Store ID or email not found. Please check and try again." }, { status: 404 })

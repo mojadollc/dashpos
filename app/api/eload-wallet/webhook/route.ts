@@ -60,19 +60,33 @@ export async function POST(req: NextRequest) {
     const now = new Date()
     const endDate = new Date(now.getFullYear() + 1, now.getMonth(), now.getDate())
 
+    // Check if this is an upgrade (notes contains upgrade_for:externalId)
+    const upgradeMatch = sub.notes?.match(/upgrade_for:(.+)/)
+    const targetExternalId = upgradeMatch ? upgradeMatch[1].trim() : sub.externalId
+
     await prisma.$transaction(async (tx) => {
-      await tx.customerSubscription.update({
-        where: { id: sub.id },
-        data: { status: "active", xenditPaymentStatus: "PAID", startDate: now, endDate },
-      })
-      // Ensure owner user exists (for new signups via PayMongo link)
-      const existingOwner = await tx.storeUser.findFirst({ where: { externalId: sub.externalId, role: "owner" } })
-      if (!existingOwner) {
-        const ownerPin = String(Math.floor(100000 + Math.random() * 900000))
-        const username = sub.ownerName.trim().split(" ")[0].toLowerCase().replace(/[^a-z0-9]/g, "")
-        await tx.storeUser.create({
-          data: { externalId: sub.externalId, name: sub.ownerName, username, pin: ownerPin, role: "owner", isActive: true },
+      if (upgradeMatch) {
+        // Upgrade: update the original active subscription with new plan/tier
+        await tx.customerSubscription.updateMany({
+          where: { externalId: targetExternalId },
+          data: { planId: sub.planId, tier: sub.tier, features: sub.features as any, status: "active", xenditPaymentStatus: "PAID", startDate: now, endDate },
         })
+        // Remove the temporary pending record
+        await tx.customerSubscription.delete({ where: { id: sub.id } })
+      } else {
+        // New subscription
+        await tx.customerSubscription.update({
+          where: { id: sub.id },
+          data: { status: "active", xenditPaymentStatus: "PAID", startDate: now, endDate },
+        })
+        const existingOwner = await tx.storeUser.findFirst({ where: { externalId: sub.externalId, role: "owner" } })
+        if (!existingOwner) {
+          const ownerPin = String(Math.floor(100000 + Math.random() * 900000))
+          const username = sub.ownerName.trim().split(" ")[0].toLowerCase().replace(/[^a-z0-9]/g, "")
+          await tx.storeUser.create({
+            data: { externalId: sub.externalId, name: sub.ownerName, username, pin: ownerPin, role: "owner", isActive: true },
+          })
+        }
       }
     })
 
@@ -84,7 +98,7 @@ export async function POST(req: NextRequest) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ownerName: sub.ownerName, ownerEmail: sub.ownerEmail, storeName: sub.storeName,
-          storeId: sub.externalId, planName: plan?.name ?? "Gold", planPrice: plan?.price ?? 0,
+          storeId: targetExternalId, planName: plan?.name ?? "Gold", planPrice: plan?.price ?? 0,
           appUrl: process.env.NEXT_PUBLIC_APP_URL,
         }),
       })
