@@ -4,10 +4,12 @@ import { useState, useEffect } from "react"
 import Link from "next/link"
 import { Menu, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useAppLogo } from "@/hooks/use-app-logo"
 
 export function HomeNavbar() {
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const logoUrl = useAppLogo()
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10)
@@ -28,7 +30,7 @@ export function HomeNavbar() {
         <div className="flex h-16 items-center justify-between">
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2">
-            <img src="/logo.svg" alt="PayrooPOS" className="h-9 w-9 rounded-xl" />
+            <img src={logoUrl} alt="PayrooPOS" className="h-9 w-9 rounded-xl object-contain" />
             <div className="leading-tight">
               <span className="font-bold text-lg text-foreground">Payroo POS</span>
               <span className="block text-[10px] text-muted-foreground leading-none">by MOJADOO</span>

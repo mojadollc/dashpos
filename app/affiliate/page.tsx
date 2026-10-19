@@ -17,6 +17,7 @@ import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useToast } from "@/hooks/use-toast"
 import { getStoreId } from "@/lib/store-id"
+import { useAppLogo } from "@/hooks/use-app-logo"
 import type { Affiliate, AffiliateEarning, AffiliateWithdrawal } from "@/lib/firebase/types"
 
 const APP_URL = typeof window !== "undefined" ? window.location.origin : ""
@@ -25,6 +26,7 @@ const AFFILIATE_COMMISSION = 150
 function AffiliateContent() {
   const { toast } = useToast()
   const params = useSearchParams()
+  const appLogo = useAppLogo()
 
   // Auth state
   const [affiliate, setAffiliate] = useState<Affiliate | null>(null)
@@ -204,14 +206,14 @@ function AffiliateContent() {
           {/* Logo Home Link */}
           <div className="flex justify-center mb-8">
             <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-              <img src="/logo.svg" alt="Payroo POS" className="h-10 w-10 rounded-xl" />
+              <img src={appLogo} alt="Payroo POS" className="h-10 w-10 rounded-xl object-contain" />
               <div className="leading-tight">
                 <span className="font-bold text-xl">Payroo POS</span>
                 <span className="block text-[10px] text-muted-foreground">by MOJADOO</span>
               </div>
             </Link>
           </div>
-          {/* Hero */}
+          {/* Hero */
           <div className="text-center mb-12 space-y-4">
             <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-2 rounded-full text-sm font-medium">
               <Gift className="h-4 w-4" /> Affiliate Program
@@ -347,7 +349,7 @@ function AffiliateContent() {
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-              <img src="/logo.svg" alt="Payroo POS" className="h-8 w-8 rounded-lg" />
+              <img src={appLogo} alt="Payroo POS" className="h-8 w-8 rounded-lg object-contain" />
             </Link>
             <div>
               <h1 className="font-bold text-lg">Affiliate Dashboard</h1>

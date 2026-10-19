@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/hooks/use-auth"
+import { useAppLogo } from "@/hooks/use-app-logo"
 import { HomeNavbar } from "@/components/home-navbar"
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt"
 import { buildSession, setSession, clearSession } from "@/lib/pos-session"
@@ -19,6 +20,7 @@ export default function DashboardPage() {
   const router = useRouter()
   const { toast } = useToast()
   const { login } = useAuth()
+  const appLogo = useAppLogo()
 
   const [email, setEmail] = useState("")
   const [pin, setPin] = useState("")
@@ -110,7 +112,7 @@ export default function DashboardPage() {
           {/* Header */}
           <div className="text-center space-y-2">
             <Link href="/" className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl hover:opacity-80 transition-opacity">
-              <img src="/logo.svg" alt="PayrooPOS" className="h-14 w-14 rounded-2xl" />
+              <img src={appLogo} alt="PayrooPOS" className="h-14 w-14 rounded-2xl object-contain" />
             </Link>
             <h1 className="text-3xl font-bold">Store Owner Login</h1>
             <p className="text-muted-foreground">Manage your store — inventory, reports, users & more</p>

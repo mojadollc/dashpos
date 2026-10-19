@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
+import { useAppLogo } from "@/hooks/use-app-logo"
 import { getStoreId } from "@/lib/store-id"
 import { BUSINESS_TYPE_OPTIONS } from "@/lib/business-config"
 import type { SubscriptionPlan, SubscriptionFeatures, SubscriptionTier } from "@/lib/firebase/types"
@@ -58,6 +59,7 @@ const EMPTY_FORM: CheckoutForm = { ownerName: "", ownerEmail: "", storeName: "",
 function SubscriptionContent() {
   const { toast } = useToast()
   const params = useSearchParams()
+  const appLogo = useAppLogo()
   const refCode = params.get("ref") || ""
   const [plans, setPlans] = useState<SubscriptionPlan[]>([])
   const [loading, setLoading] = useState(true)
@@ -171,7 +173,7 @@ function SubscriptionContent() {
         {/* Logo Home Link */}
         <div className="flex justify-center mb-8">
           <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-            <img src="/logo.svg" alt="Payroo POS" className="h-10 w-10 rounded-xl" />
+            <img src={appLogo} alt="Payroo POS" className="h-10 w-10 rounded-xl object-contain" />
             <div className="leading-tight">
               <span className="font-bold text-xl">Payroo POS</span>
               <span className="block text-[10px] text-muted-foreground">by MOJADOO</span>

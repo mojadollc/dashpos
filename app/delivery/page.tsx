@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
 import { Textarea } from "@/components/ui/textarea"
 import { getStoreId } from "@/lib/store-id"
+import { useAppLogo } from "@/hooks/use-app-logo"
 import type { DeliverySettings, DeliveryBanner, Product } from "@/lib/firebase/types"
 import StoreDeliveryClient from "@/components/delivery/store-delivery-client"
 
@@ -97,6 +98,7 @@ function DeliveryHomepage() {
   const [tempAddress, setTempAddress] = useState("")
   const [searchResults, setSearchResults] = useState<{ product: Product; store: DeliverySettings }[] | null>(null)
   const [searching, setSearching] = useState(false)
+  const appLogo = useAppLogo()
 
   useEffect(() => {
     const saved = localStorage.getItem(ADDRESS_KEY)
@@ -145,7 +147,7 @@ function DeliveryHomepage() {
         <div className="container mx-auto px-4 pt-4 pb-5">
           <div className="flex items-center justify-between mb-3">
             <Link href="/" className="flex items-center gap-2">
-              <img src="/logo.svg" alt="Payroo" className="h-7 w-7 rounded" />
+              <img src={appLogo} alt="Payroo" className="h-7 w-7 rounded object-contain" />
               <span className="font-bold text-lg">Payroo Delivery</span>
             </Link>
           </div>

@@ -13,6 +13,7 @@ import {
   CreditCard, BarChart3, Truck
 } from "lucide-react"
 import { useAuth } from "@/hooks/use-auth"
+import { useAppLogo } from "@/hooks/use-app-logo"
 import { getStoreId } from "@/lib/store-id"
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt"
 import type { SubscriptionPlan } from "@/lib/firebase/types"
@@ -29,6 +30,7 @@ const Hero3DScene = dynamic(
 export default function HomePage() {
   const router = useRouter()
   const { user, loading } = useAuth()
+  const logoUrl = useAppLogo()
   const [plans, setPlans] = useState<SubscriptionPlan[]>([])
   const [plansLoading, setPlansLoading] = useState(true)
 
@@ -472,7 +474,7 @@ export default function HomePage() {
           <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-8 mb-10">
             <div>
               <div className="flex items-center gap-2 mb-3">
-                <img src="/logo.svg" alt="Payroo" className="h-8 w-8 rounded-lg" />
+                <img src={logoUrl} alt="Payroo" className="h-8 w-8 rounded-lg object-contain" />
                 <span className="font-black text-lg text-slate-900">Payroo POS</span>
               </div>
               <p className="text-sm text-slate-500">Built for Filipino SMEs.<br />by MOJADOO</p>
