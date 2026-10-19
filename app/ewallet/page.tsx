@@ -744,18 +744,17 @@ export default function EWalletPage() {
             <ArrowDownToLine className="h-4 w-4" />Cash-In / Out
           </button>
           {/* Send Funds — temporarily disabled */}
-          {canUseELoad && (
+          {canUseELoad ? (
             <button onClick={() => router.push("/ewallet/load")}
               className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-violet-600 text-white font-bold text-sm shadow-lg shadow-violet-500/25 hover:bg-violet-700 transition-colors">
               <Zap className="h-4 w-4" />E-Load
             </button>
-          )}
-          {needsUpgradeForELoad && (
+          ) : needsUpgradeForELoad ? (
             <button onClick={() => setShowUpgradeSheet(true)}
               className="flex items-center gap-2 px-5 h-11 rounded-2xl bg-yellow-500 text-white font-bold text-sm shadow-lg shadow-yellow-500/25 hover:bg-yellow-600 transition-colors">
-              <Zap className="h-4 w-4" />E-Load · Gold Required
+              <Zap className="h-4 w-4" />E-Load
             </button>
-          )}
+          ) : null}
           {canUseELoad && gbitsBalance != null && (
             <span className="text-sm text-muted-foreground">Wallet: <span className="font-bold text-violet-600">₱{gbitsBalance.toFixed(2)}</span></span>
           )}
