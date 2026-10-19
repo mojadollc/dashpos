@@ -29,8 +29,7 @@ import { MobileAppShell, MobileCard, MobileSectionHeader } from "@/components/mo
 import { getStoreId } from "@/lib/store-id"
 import { todayStartPH, todayEndPH, toPHDateString, startOfDayPH } from "@/lib/ph-time"
 import type { EWalletTransaction, CommissionSettings } from "@/lib/types"
-
-const ELOAD_STORE_ID = "8807" // kept for reference, no longer used as gate
+import { useSubscription } from "@/hooks/use-subscription"
 
 type Period = "today" | "week" | "month" | "all"
 type ActiveSheet = "none" | "cashin" | "cashout" | "send"
@@ -424,10 +423,14 @@ export default function EWalletPage() {
   const [hitpayBalanceError, setHitpayBalanceError] = useState(false)
   const allLimitRef = useRef(50)
 
-  // E-Load and HitPay Payout exclusive to store 8807
   const storeId = getStoreId()
-  const canUseELoad = storeId === "8807"
-  const canUseHitpay = storeId === "8807"
+  const { features } = useSubscription()
+  // Store 8807 is the admin/owner store — always has full access
+  const isAdminStore = storeId === "8807"
+  // E-Load: admin store always on, others need ewallet feature flag
+  const canUseELoad = isAdminStore || features.ewallet === true
+  // HitPay payout: admin store only
+  const canUseHitpay = isAdminStore
 
   const loadData = useCallback(async (opts?: { append?: boolean; nextLimit?: number }) => {
     const isAppend = opts?.append === true
