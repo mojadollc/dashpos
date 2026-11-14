@@ -65,7 +65,7 @@ export default function LoginPage() {
         setPin("")
         return
       }
-      const { user } = data
+      const { user, token } = data
       const storeId = user.externalId
       clearSession()
       try {
@@ -77,8 +77,7 @@ export default function LoginPage() {
         localStorage.setItem("pos_ext_id", storeId)
         localStorage.setItem("pos_main_ext_id", storeId)
       }
-      if (user.updatedAt) localStorage.setItem("pos_auth_ts", String(new Date(user.updatedAt).getTime()))
-      login(user)
+      login(user, token)
       window.location.href = "/pos"
     } catch (err: any) {
       toast({ title: "Login failed", description: err.message, variant: "destructive" })
@@ -104,7 +103,7 @@ export default function LoginPage() {
         return
       }
 
-      const { user } = data
+      const { user, token } = data
       const storeId = user.externalId
 
       clearSession()
@@ -122,8 +121,7 @@ export default function LoginPage() {
         localStorage.setItem("pos_main_ext_id", storeId)
       }
 
-      if (user.updatedAt) localStorage.setItem("pos_auth_ts", String(new Date(user.updatedAt).getTime()))
-      login(user)
+      login(user, token)
       window.location.href = "/pos"
     } catch (err: any) {
       toast({ title: "Login failed", description: err.message, variant: "destructive" })

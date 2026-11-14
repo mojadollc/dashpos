@@ -477,6 +477,8 @@ model StoreUser {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  sessions        UserSession[]
+
   @@unique([externalId, username])
   @@index([externalId])
   @@index([externalId, role])
@@ -822,6 +824,25 @@ model DailySalesSummary {
   @@unique([storeId, date])
   @@index([storeId, date])
   @@map("daily_sales_summary")
+}
+
+// ─── User Sessions ───────────────────────────────────────────────────────────
+// Server-side sessions — no sensitive data stored in the browser.
+// Token is kept in JS memory only (never localStorage).
+// All sessions for a user are deleted on PIN reset → instant revocation.
+
+model UserSession {
+  id        String    @id @default(uuid())
+  token     String    @unique @default(uuid())
+  userId    String
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+
+  user StoreUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+  @@map("user_sessions")
 }
 
 // ─── PIN Resets ───────────────────────────────────────────────────────────────

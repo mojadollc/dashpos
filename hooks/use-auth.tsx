@@ -1,13 +1,13 @@
 "use client"
 
-import { useState, useEffect, useCallback, createContext, useContext, type ReactNode } from "react"
+import { useState, useEffect, useCallback, useRef, createContext, useContext, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import type { StoreUser, UserRole, SubscriptionFeatures, SubadminPermissions } from "@/lib/firebase/types"
 
 interface AuthState {
   user: StoreUser | null
   loading: boolean
-  login: (user: StoreUser) => void
+  login: (user: StoreUser, token: string) => void
   logout: () => void
   isOwner: boolean
   isSubAdmin: boolean
@@ -18,9 +18,8 @@ interface AuthState {
 }
 
 const AUTH_KEY = "pos_current_user"
-const AUTH_TS_KEY = "pos_auth_ts"
-const VERIFY_INTERVAL_MS = 5 * 60 * 1000   // 5 minutes
-const VERIFY_COOLDOWN_MS = 2 * 60 * 1000   // skip re-check if last check < 2 min ago
+const VERIFY_INTERVAL_MS = 5 * 60 * 1000  // 5 minutes
+const VERIFY_COOLDOWN_MS = 2 * 60 * 1000  // skip re-check if last check < 2 min ago
 
 const AuthContext = createContext<AuthState>({
   user: null, loading: true,
@@ -35,6 +34,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
   const [user, setUser] = useState<StoreUser | null>(null)
   const [loading, setLoading] = useState(true)
+  // Session token lives only in memory — never written to localStorage or cookies.
+  // If the page reloads, the token is gone and the user must re-login (correct behavior).
+  const sessionToken = useRef<string | null>(null)
 
   useEffect(() => {
     try {
@@ -44,22 +46,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(false)
   }, [])
 
-  const login = useCallback((u: StoreUser) => {
+  const login = useCallback((u: StoreUser, token: string) => {
     setUser(u)
-    // Always persist the latest updatedAt so PIN-change detection works
     localStorage.setItem(AUTH_KEY, JSON.stringify(u))
-    if (u.updatedAt) localStorage.setItem(AUTH_TS_KEY, String(new Date(u.updatedAt).getTime()))
+    sessionToken.current = token
   }, [])
 
   const logout = useCallback(() => {
     setUser(null)
+    sessionToken.current = null
     localStorage.removeItem(AUTH_KEY)
-    localStorage.removeItem(AUTH_TS_KEY)
   }, [])
 
   // Poll /api/auth/verify every 5 min and on visibilitychange.
-  // Force re-login if the account is deactivated OR if updatedAt changed
-  // (which happens when PIN is changed) so stale sessions are invalidated.
+  // Validates the DB session token — if the token was deleted (PIN reset)
+  // or the account deactivated, the user is immediately kicked out.
   useEffect(() => {
     if (loading || !user?.id) return
 
@@ -67,15 +68,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let lastCheckedAt = 0
 
     const check = async (force = false) => {
-      // Skip if checked recently (prevents rapid re-checks on visibilitychange)
       if (!force && Date.now() - lastCheckedAt < VERIFY_COOLDOWN_MS) return
+      // No token means the page was reloaded — session is gone, force re-login
+      if (!sessionToken.current) {
+        logout()
+        router.replace("/login")
+        return
+      }
       try {
-        const res = await fetch(`/api/auth/verify?id=${user.id}`, { cache: "no-store" })
+        const res = await fetch(`/api/auth/verify?token=${sessionToken.current}`, { cache: "no-store" })
         if (!res.ok || cancelled) return
         const { valid } = await res.json()
         if (cancelled) return
         lastCheckedAt = Date.now()
-        // Force re-login only if account is deactivated
         if (!valid) {
           logout()
           router.replace("/login")
@@ -83,7 +88,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch { /* network error — stay logged in */ }
     }
 
-    // Delay first check by 5s so it doesn't race with page load
     const initial = setTimeout(() => check(true), 5000)
     const interval = setInterval(() => check(true), VERIFY_INTERVAL_MS)
     const onVisible = () => { if (document.visibilityState === "visible") check() }
