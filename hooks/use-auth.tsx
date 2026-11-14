@@ -18,6 +18,7 @@ interface AuthState {
 }
 
 const AUTH_KEY = "pos_current_user"
+const SESSION_TOKEN_KEY = "pos_session_token"
 const VERIFY_INTERVAL_MS = 5 * 60 * 1000  // 5 minutes
 const VERIFY_COOLDOWN_MS = 2 * 60 * 1000  // skip re-check if last check < 2 min ago
 
@@ -34,14 +35,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
   const [user, setUser] = useState<StoreUser | null>(null)
   const [loading, setLoading] = useState(true)
-  // Session token lives only in memory — never written to localStorage or cookies.
-  // If the page reloads, the token is gone and the user must re-login (correct behavior).
+  // Token is stored in sessionStorage — survives page reloads but is cleared
+  // when the browser tab/window closes. Never stored in localStorage.
   const sessionToken = useRef<string | null>(null)
 
   useEffect(() => {
     try {
       const stored = localStorage.getItem(AUTH_KEY)
       if (stored) setUser(JSON.parse(stored))
+      // Restore token from sessionStorage on page reload
+      const storedToken = sessionStorage.getItem(SESSION_TOKEN_KEY)
+      if (storedToken) sessionToken.current = storedToken
     } catch {}
     setLoading(false)
   }, [])
@@ -50,12 +54,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(u)
     localStorage.setItem(AUTH_KEY, JSON.stringify(u))
     sessionToken.current = token
+    sessionStorage.setItem(SESSION_TOKEN_KEY, token)
   }, [])
 
   const logout = useCallback(() => {
     setUser(null)
     sessionToken.current = null
     localStorage.removeItem(AUTH_KEY)
+    sessionStorage.removeItem(SESSION_TOKEN_KEY)
   }, [])
 
   // Poll /api/auth/verify every 5 min and on visibilitychange.
@@ -69,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const check = async (force = false) => {
       if (!force && Date.now() - lastCheckedAt < VERIFY_COOLDOWN_MS) return
-      // No token means the page was reloaded — session is gone, force re-login
+      // No token means the tab was closed and reopened — force re-login
       if (!sessionToken.current) {
         logout()
         router.replace("/login")
