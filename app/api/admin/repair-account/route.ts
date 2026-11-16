@@ -23,6 +23,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: `No subscription found for store ID: ${externalId}` }, { status: 404 })
     }
 
+    // Ensure user_sessions table has all required columns (one-time migration)
+    await prisma.$executeRawUnsafe(`ALTER TABLE "user_sessions" ADD COLUMN IF NOT EXISTS "deviceInfo" TEXT`).catch(() => {})
+    await prisma.$executeRawUnsafe(`ALTER TABLE "user_sessions" ADD COLUMN IF NOT EXISTS "ipAddress" TEXT`).catch(() => {})
+    await prisma.$executeRawUnsafe(`ALTER TABLE "user_sessions" ADD COLUMN IF NOT EXISTS "lastSeenAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP`).catch(() => {})
+
     const existingOwner = await prisma.storeUser.findFirst({
       where: { externalId, role: "owner" },
     })
