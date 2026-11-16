@@ -4,13 +4,14 @@ import { createSession } from "@/lib/session"
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, pin } = await req.json()
+    const { email, pin, deviceInfo } = await req.json()
     if (!email || !pin) return NextResponse.json({ error: "Missing fields" }, { status: 400 })
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined
 
     const identifier = email.toLowerCase().trim()
     const isStoreId = /^\d+$/.test(identifier)
 
-    // If logging in with store ID, check storeUser directly first — bypasses any pending upgrade records
+    // If logging in with store ID, check storeUser directly first
     if (isStoreId) {
       const owner = await prisma.storeUser.findFirst({
         where: { externalId: identifier, role: "owner", pin: pin.trim(), isActive: true },
@@ -20,7 +21,7 @@ export async function POST(req: NextRequest) {
           where: { externalId: identifier, status: "active" },
         })
         if (sub) {
-          const token = await createSession(owner.id)
+          const token = await createSession(owner.id, deviceInfo, ip)
           return NextResponse.json({ token, user: { ...owner, updatedAt: owner.updatedAt.toISOString() }, subscription: { ...sub, endDate: sub.endDate?.toISOString() ?? null, startDate: sub.startDate?.toISOString() ?? null, createdAt: sub.createdAt?.toISOString() ?? null, updatedAt: sub.updatedAt?.toISOString() ?? null } })
         }
       }
@@ -28,29 +29,20 @@ export async function POST(req: NextRequest) {
 
     const where = isStoreId ? { externalId: identifier } : { ownerEmail: identifier }
 
-    // Always prefer active subscription — never block login due to a pending upgrade record
     let sub = await prisma.customerSubscription.findFirst({
       where: { ...where, status: "active" },
       orderBy: { createdAt: "desc" },
     })
-
-    // Fall back to most recent if no active found
     if (!sub) {
-      sub = await prisma.customerSubscription.findFirst({
-        where,
-        orderBy: { createdAt: "desc" },
-      })
+      sub = await prisma.customerSubscription.findFirst({ where, orderBy: { createdAt: "desc" } })
     }
-
     if (!sub) return NextResponse.json({ error: "Store ID or email not found. Please check and try again." }, { status: 404 })
 
-    // Only block if pending AND no owner user exists (truly a new unfinished signup)
     if (sub.status === "pending") {
       const hasOwner = await prisma.storeUser.findFirst({
         where: { externalId: sub.externalId, role: "owner", isActive: true },
       })
       if (!hasOwner) return NextResponse.json({ error: "Your payment is still being processed. Please wait a few minutes and try again." }, { status: 403 })
-      // Has owner user — find their active sub by externalId
       const activeSub = await prisma.customerSubscription.findFirst({
         where: { externalId: sub.externalId, status: "active" },
       })
@@ -61,10 +53,9 @@ export async function POST(req: NextRequest) {
     const owner = await prisma.storeUser.findFirst({
       where: { externalId: sub.externalId, role: "owner", pin: pin.trim(), isActive: true },
     })
-
     if (!owner) return NextResponse.json({ error: "Incorrect PIN. Please try again." }, { status: 401 })
 
-    const token = await createSession(owner.id)
+    const token = await createSession(owner.id, deviceInfo, ip)
     return NextResponse.json({ token, user: { ...owner, updatedAt: owner.updatedAt.toISOString() }, subscription: { ...sub, endDate: sub.endDate?.toISOString() ?? null, startDate: sub.startDate?.toISOString() ?? null, createdAt: sub.createdAt?.toISOString() ?? null, updatedAt: sub.updatedAt?.toISOString() ?? null } })
   } catch (err) {
     console.error("owner login error:", err)

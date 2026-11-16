@@ -4,7 +4,8 @@ import { createSession } from "@/lib/session"
 
 export async function POST(req: NextRequest) {
   try {
-    const { storeId, pin, username } = await req.json()
+    const { storeId, pin, username, deviceInfo } = await req.json()
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? undefined
 
     // Username + PIN login (cashier/subadmin self-login)
     if (username && pin) {
@@ -12,7 +13,7 @@ export async function POST(req: NextRequest) {
         where: { username: username.toLowerCase().trim(), pin: pin.trim(), isActive: true },
       })
       if (!user) return NextResponse.json({ error: "Invalid username or PIN." }, { status: 401 })
-      const token = await createSession(user.id)
+      const token = await createSession(user.id, deviceInfo, ip)
       return NextResponse.json({ token, user: { ...user, updatedAt: user.updatedAt.toISOString() } })
     }
 
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest) {
       where: { externalId: storeId.trim(), pin: pin.trim(), isActive: true },
     })
     if (!user) return NextResponse.json({ error: "Invalid Store ID or PIN." }, { status: 401 })
-    const token = await createSession(user.id)
+    const token = await createSession(user.id, deviceInfo, ip)
     return NextResponse.json({ token, user: { ...user, updatedAt: user.updatedAt.toISOString() } })
   } catch (err) {
     console.error("staff login error:", err)

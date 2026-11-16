@@ -1,23 +1,26 @@
 import { NextRequest, NextResponse } from "next/server"
+import { getSessionUser, touchSession } from "@/lib/session"
 import { prisma } from "@/lib/db/client"
 
 export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("token")
   const id    = req.nextUrl.searchParams.get("id")
 
-  // Token-based verify (used by use-auth.tsx session polling)
+  // Token-based verify — primary path used by all clients
   if (token) {
-    const session = await prisma.userSession.findUnique({
-      where: { token },
-      include: { user: { select: { isActive: true } } },
-    })
-    if (!session || session.expiresAt < new Date() || !session.user.isActive) {
+    const user = await getSessionUser(token)
+    if (!user) {
       return NextResponse.json({ valid: false }, { headers: { "Cache-Control": "no-store" } })
     }
-    return NextResponse.json({ valid: true }, { headers: { "Cache-Control": "no-store" } })
+    // Slide the TTL so active users never get kicked
+    await touchSession(token)
+    return NextResponse.json(
+      { valid: true, user: { ...user, updatedAt: user.updatedAt.toISOString() } },
+      { headers: { "Cache-Control": "no-store" } }
+    )
   }
 
-  // Legacy id-based verify (used by older clients)
+  // Legacy id-based verify (older clients)
   if (id) {
     const user = await prisma.storeUser.findUnique({
       where: { id },

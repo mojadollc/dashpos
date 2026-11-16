@@ -832,11 +832,14 @@ model DailySalesSummary {
 // All sessions for a user are deleted on PIN reset → instant revocation.
 
 model UserSession {
-  id        String    @id @default(uuid())
-  token     String    @unique @default(uuid())
-  userId    String
-  createdAt DateTime  @default(now())
-  expiresAt DateTime
+  id         String    @id @default(uuid())
+  token      String    @unique @default(uuid())
+  userId     String
+  deviceInfo String?   // e.g. "iPhone 14 · iOS 17 · Payroo App"
+  ipAddress  String?
+  lastSeenAt DateTime  @default(now())
+  createdAt  DateTime  @default(now())
+  expiresAt  DateTime
 
   user StoreUser @relation(fields: [userId], references: [id], onDelete: Cascade)
 
