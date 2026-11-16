@@ -18,12 +18,11 @@ export async function POST(req: NextRequest) {
       })
       if (owner) {
         const sub = await prisma.customerSubscription.findFirst({
-          where: { externalId: identifier, status: "active" },
+          where: { externalId: identifier },
+          orderBy: { createdAt: "desc" },
         })
-        if (sub) {
-          const token = await createSession(owner.id, deviceInfo, ip)
-          return NextResponse.json({ token, user: { ...owner, updatedAt: owner.updatedAt.toISOString() }, subscription: { ...sub, endDate: sub.endDate?.toISOString() ?? null, startDate: sub.startDate?.toISOString() ?? null, createdAt: sub.createdAt?.toISOString() ?? null, updatedAt: sub.updatedAt?.toISOString() ?? null } })
-        }
+        const token = await createSession(owner.id, deviceInfo, ip)
+        return NextResponse.json({ token, user: { ...owner, updatedAt: owner.updatedAt.toISOString() }, subscription: sub ? { ...sub, endDate: sub.endDate?.toISOString() ?? null, startDate: sub.startDate?.toISOString() ?? null, createdAt: sub.createdAt?.toISOString() ?? null, updatedAt: sub.updatedAt?.toISOString() ?? null } : null })
       }
     }
 
