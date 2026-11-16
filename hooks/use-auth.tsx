@@ -20,6 +20,7 @@ interface AuthState {
 const SESSION_TOKEN_KEY = "pos_session_token"
 const VERIFY_INTERVAL_MS = 10 * 60 * 1000  // 10 minutes
 const VERIFY_COOLDOWN_MS = 5 * 60 * 1000   // skip re-check if last check < 5 min ago
+const VERIFY_RETRY_DELAY_MS = 30 * 1000    // wait 30s before retrying after network error
 
 const AuthContext = createContext<AuthState>({
   user: null, loading: true,
@@ -35,6 +36,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser]       = useState<StoreUser | null>(null)
   const [loading, setLoading] = useState(true)
   const tokenRef              = useRef<string | null>(null)
+  const lastCheckedAtRef       = useRef<number>(0)
+  const lastErrorAtRef         = useRef<number>(0)
 
   // On mount: restore token from localStorage and immediately verify against DB
   useEffect(() => {
@@ -46,19 +49,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     tokenRef.current = token
     // Fetch fresh user from DB — never trust stale localStorage user data
     fetch(`/api/auth/verify?token=${token}`, { cache: "no-store" })
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error("server_error")  // 5xx / network — stay logged in
+        return r.json()
+      })
       .then(({ valid, user: freshUser }) => {
         if (valid && freshUser) {
           setUser(freshUser)
-        } else {
-          // Token invalid or expired — clear and force re-login
+          lastCheckedAtRef.current = Date.now()
+        } else if (valid === false) {
+          // Server explicitly says invalid — only then wipe token
           localStorage.removeItem(SESSION_TOKEN_KEY)
           tokenRef.current = null
         }
+        // valid === undefined (malformed response) — stay logged in
       })
       .catch(() => {
-        // Network error on startup — keep user logged in optimistically
-        // They'll be verified again on next interval
+        // Network error or server error on startup — keep user logged in
+        // Background polling will re-verify when connectivity is restored
+        lastErrorAtRef.current = Date.now()
       })
       .finally(() => setLoading(false))
   }, [])
@@ -79,34 +88,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Background polling — re-validates token against DB every 10 min
-  // and refreshes user data (catches PIN changes, deactivation, role changes)
+  // Runs whenever user is set OR when we have a token but user failed to load (network error on startup)
   useEffect(() => {
-    if (loading || !user?.id) return
+    if (loading) return
+    // Run if logged in, OR if we have a token but user didn't load (startup network error)
+    const hasToken = !!tokenRef.current
+    if (!user?.id && !hasToken) return
 
     let cancelled = false
-    let lastCheckedAt = 0
 
     const check = async (force = false) => {
-      if (!force && Date.now() - lastCheckedAt < VERIFY_COOLDOWN_MS) return
-      if (!tokenRef.current) {
-        logout()
-        router.replace("/login")
-        return
-      }
+      const now = Date.now()
+      if (!force && now - lastCheckedAtRef.current < VERIFY_COOLDOWN_MS) return
+      // If we recently had a network error, back off — don't hammer the server
+      if (now - lastErrorAtRef.current < VERIFY_RETRY_DELAY_MS) return
+      if (!tokenRef.current) return  // no token = already logged out, don't redirect
       try {
         const res = await fetch(`/api/auth/verify?token=${tokenRef.current}`, { cache: "no-store" })
-        if (!res.ok || cancelled) return
+        if (cancelled) return
+        if (!res.ok) {
+          // Server error (5xx) or network hiccup — do NOT logout, just back off
+          lastErrorAtRef.current = Date.now()
+          return
+        }
         const { valid, user: freshUser } = await res.json()
         if (cancelled) return
-        lastCheckedAt = Date.now()
+        lastCheckedAtRef.current = Date.now()
         if (!valid) {
+          // Server explicitly says token is invalid — only then logout
           logout()
           router.replace("/login")
         } else if (freshUser) {
-          // Sync latest user data from DB (catches PIN/role/name changes)
           setUser(freshUser)
         }
-      } catch { /* network error — stay logged in */ }
+      } catch {
+        // Network error (offline, timeout) — stay logged in, back off
+        lastErrorAtRef.current = Date.now()
+      }
     }
 
     const interval = setInterval(() => check(true), VERIFY_INTERVAL_MS)
@@ -117,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearInterval(interval)
       document.removeEventListener("visibilitychange", onVisible)
     }
-  }, [loading, user?.id, logout, router])
+  }, [loading, user?.id, tokenRef.current, logout, router])
 
   const isOwner    = user?.role === "owner"
   const isSubAdmin = user?.role === "subadmin"
