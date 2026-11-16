@@ -16,20 +16,22 @@ export async function POST(req: NextRequest) {
 
     const tempPin = String(Math.floor(100000 + Math.random() * 900000))
 
-    // Update the StoreUser PIN and delete all active sessions — kicks every logged-in device immediately
+    // Update the StoreUser PIN for all owner users under this store
     await prisma.storeUser.updateMany({
       where: { externalId: sub.externalId, role: "owner" },
-      data: { pin: tempPin },
+      data: { pin: tempPin, updatedAt: new Date() },
     })
 
-    // Revoke all sessions for this owner so every device is forced to re-login
+    // Revoke all sessions so every logged-in device is forced to re-login with the new PIN
     const owners = await prisma.storeUser.findMany({
       where: { externalId: sub.externalId, role: "owner" },
       select: { id: true },
     })
-    await prisma.userSession.deleteMany({
-      where: { userId: { in: owners.map(o => o.id) } },
-    })
+    if (owners.length > 0) {
+      await prisma.userSession.deleteMany({
+        where: { userId: { in: owners.map(o => o.id) } },
+      })
+    }
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://payroo.xyz"
 

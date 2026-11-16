@@ -19,8 +19,8 @@ interface AuthState {
 
 const AUTH_KEY = "pos_current_user"
 const SESSION_TOKEN_KEY = "pos_session_token"
-const VERIFY_INTERVAL_MS = 5 * 60 * 1000  // 5 minutes
-const VERIFY_COOLDOWN_MS = 2 * 60 * 1000  // skip re-check if last check < 2 min ago
+const VERIFY_INTERVAL_MS = 10 * 60 * 1000  // 10 minutes
+const VERIFY_COOLDOWN_MS = 5 * 60 * 1000   // skip re-check if last check < 5 min ago
 
 const AuthContext = createContext<AuthState>({
   user: null, loading: true,
@@ -43,8 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const stored = localStorage.getItem(AUTH_KEY)
       if (stored) setUser(JSON.parse(stored))
-      // Restore token from sessionStorage on page reload
-      const storedToken = sessionStorage.getItem(SESSION_TOKEN_KEY)
+      // Restore token from localStorage so it survives app backgrounding on mobile
+      const storedToken = localStorage.getItem(SESSION_TOKEN_KEY)
       if (storedToken) sessionToken.current = storedToken
     } catch {}
     setLoading(false)
@@ -54,14 +54,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(u)
     localStorage.setItem(AUTH_KEY, JSON.stringify(u))
     sessionToken.current = token
-    sessionStorage.setItem(SESSION_TOKEN_KEY, token)
+    // Use localStorage (not sessionStorage) so token survives app backgrounding on mobile
+    localStorage.setItem(SESSION_TOKEN_KEY, token)
   }, [])
 
   const logout = useCallback(() => {
     setUser(null)
     sessionToken.current = null
     localStorage.removeItem(AUTH_KEY)
-    sessionStorage.removeItem(SESSION_TOKEN_KEY)
+    localStorage.removeItem(SESSION_TOKEN_KEY)
   }, [])
 
   // Poll /api/auth/verify every 5 min and on visibilitychange.
@@ -94,7 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch { /* network error — stay logged in */ }
     }
 
-    const initial = setTimeout(() => check(true), 5000)
+    const initial = setTimeout(() => check(true), 30_000) // wait 30s before first check — avoids false logout on slow networks
     const interval = setInterval(() => check(true), VERIFY_INTERVAL_MS)
     const onVisible = () => { if (document.visibilityState === "visible") check() }
     document.addEventListener("visibilitychange", onVisible)
