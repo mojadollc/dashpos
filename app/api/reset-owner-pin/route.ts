@@ -17,10 +17,15 @@ export async function POST(req: NextRequest) {
     const tempPin = String(Math.floor(100000 + Math.random() * 900000))
 
     // Update the StoreUser PIN for all owner users under this store
-    await prisma.storeUser.updateMany({
+    const updated = await prisma.storeUser.updateMany({
       where: { externalId: sub.externalId, role: "owner" },
       data: { pin: tempPin, updatedAt: new Date() },
     })
+    console.log(`[reset-pin] storeId=${sub.externalId} email=${email} updated=${updated.count} rows tempPin=${tempPin}`)
+
+    if (updated.count === 0) {
+      return NextResponse.json({ error: "No owner account found for this store. Contact support." }, { status: 404 })
+    }
 
     // Revoke all sessions so every logged-in device is forced to re-login with the new PIN
     const owners = await prisma.storeUser.findMany({
