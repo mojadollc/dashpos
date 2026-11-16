@@ -26,10 +26,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Also check oldExternalId so migrated stores can still log in with their old store ID
-    const where = isStoreId
-      ? { OR: [{ externalId: identifier }, { oldExternalId: identifier }] }
-      : { ownerEmail: identifier }
+    const where = isStoreId ? { externalId: identifier } : { ownerEmail: identifier }
 
     let sub = await prisma.customerSubscription.findFirst({
       where: { ...where, status: "active" },
