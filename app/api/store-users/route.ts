@@ -24,8 +24,26 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
-    const { id, ...data } = await req.json()
+    const { id, name, username, pin, role, isActive, allowedFeatures, permissions } = await req.json()
+    if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 })
+
+    // Only allow safe fields — never accept raw updatedAt or other internal fields
+    const data: Record<string, any> = {}
+    if (name !== undefined)            data.name = name
+    if (username !== undefined)        data.username = username
+    if (pin !== undefined)             data.pin = String(pin).trim()
+    if (role !== undefined)            data.role = role
+    if (isActive !== undefined)        data.isActive = isActive
+    if (allowedFeatures !== undefined) data.allowedFeatures = allowedFeatures
+    if (permissions !== undefined)     data.permissions = permissions
+
     const item = await prisma.storeUser.update({ where: { id }, data })
+
+    // If PIN changed, invalidate all sessions for this user so they must re-login
+    if (pin !== undefined) {
+      await prisma.userSession.deleteMany({ where: { userId: id } })
+    }
+
     return NextResponse.json({ data: item })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 })
