@@ -20,6 +20,27 @@ interface TransactionFormProps {
 const generateRef = () => "MJD_000" + Math.random().toString().slice(2, 9)
 const emptyForm = () => ({ amount: "", charge: "", customerName: "", customerNumber: "", referenceNumber: generateRef() })
 
+const CHARGE_TIERS: [number, number, number][] = [
+  [1,200,5],[201,500,10],[501,1000,15],[1001,1500,20],[1501,2000,25],
+  [2001,2500,30],[2501,3000,35],[3001,3500,40],[3501,4000,45],[4001,4500,50],
+  [4501,5000,55],[5001,5500,60],[5501,6000,65],[6001,6500,70],[6501,7000,75],
+  [7001,8500,80],[8501,9000,85],[9001,9500,90],[9501,10000,95],[10001,11000,100],
+  [11001,12000,105],[12001,13000,110],[13001,14000,115],[14001,15000,120],[15001,16000,125],
+  [16001,17000,130],[17001,18000,135],[18001,19000,140],[19001,20000,145],[20001,21000,150],
+  [21001,22000,155],[22001,23000,160],[23001,24000,165],[24001,25000,170],[25001,26000,175],
+  [26001,27000,180],[27001,28000,185],[28001,29000,190],[29001,30000,195],[30001,31000,200],
+  [31001,32000,205],[32001,33000,210],[33001,34000,215],[34001,35000,220],[35001,36000,225],
+  [36001,37000,230],[37001,38000,235],[38001,39000,240],[39001,40000,245],[40001,41000,250],
+  [41001,42000,255],[42001,43000,260],[43001,44000,265],[44001,45000,270],[45001,46000,275],
+  [46001,47000,280],[47001,48000,285],[48001,49000,290],[49001,50000,295],
+]
+
+function getChargeRate(amount: number): string {
+  if (!amount || amount <= 0) return ""
+  const tier = CHARGE_TIERS.find(([min, max]) => amount >= min && amount <= max)
+  return tier ? String(tier[2]) : ""
+}
+
 export function TransactionForm({ commissionSettings, onSuccess, defaultTab }: TransactionFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [provider, setProvider] = useState<"gcash" | "maya">("gcash")
@@ -117,7 +138,11 @@ export function TransactionForm({ commissionSettings, onSuccess, defaultTab }: T
                   <span className="text-3xl font-black text-muted-foreground">₱</span>
                   <input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00"
                     value={cashinForm.amount}
-                    onChange={e => setCashinForm(f => ({ ...f, amount: e.target.value }))}
+                    onChange={e => {
+                      const val = e.target.value
+                      const rate = getChargeRate(parseFloat(val))
+                      setCashinForm(f => ({ ...f, amount: val, charge: rate || f.charge }))
+                    }}
                     className="flex-1 bg-transparent text-3xl font-black text-foreground focus:outline-none placeholder:text-muted-foreground/40 w-0" />
                 </div>
                 {cashinForm.charge && !isNaN(parseFloat(cashinForm.charge)) && parseFloat(cashinForm.charge) > 0 && (
@@ -169,7 +194,11 @@ export function TransactionForm({ commissionSettings, onSuccess, defaultTab }: T
                   <span className="text-3xl font-black text-muted-foreground">₱</span>
                   <input type="number" inputMode="decimal" step="0.01" min="0" placeholder="0.00"
                     value={cashoutForm.amount}
-                    onChange={e => setCashoutForm(f => ({ ...f, amount: e.target.value }))}
+                    onChange={e => {
+                      const val = e.target.value
+                      const rate = getChargeRate(parseFloat(val))
+                      setCashoutForm(f => ({ ...f, amount: val, charge: rate || f.charge }))
+                    }}
                     className="flex-1 bg-transparent text-3xl font-black text-foreground focus:outline-none placeholder:text-muted-foreground/40 w-0" />
                 </div>
                 {cashoutForm.charge && !isNaN(parseFloat(cashoutForm.charge)) && parseFloat(cashoutForm.charge) > 0 && (
