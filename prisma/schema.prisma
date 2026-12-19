@@ -466,7 +466,8 @@ model StoreSettings {
 
 model StoreUser {
   id              String   @id @default(uuid())
-  externalId      String
+  externalId      String   // the branch/store this user belongs to
+  mainExternalId  String   @default("") // HQ store ID — same as externalId for single-store
   name            String
   username        String
   pin             String
@@ -478,9 +479,13 @@ model StoreUser {
   updatedAt       DateTime @updatedAt
 
   sessions        UserSession[]
+  shifts          CashierShift[]
 
-  @@unique([externalId, username])
+  // username must be unique across the entire HQ group (mainExternalId)
+  // so one cashier account works across all branches under the same owner
+  @@unique([mainExternalId, username])
   @@index([externalId])
+  @@index([mainExternalId])
   @@index([externalId, role])
   @@map("store_users")
 }
@@ -986,6 +991,32 @@ model EloadTopup {
   @@index([storeId])
   @@index([paymongoId])
   @@map("eload_topups")
+}
+
+// ─── Cashier Shifts ──────────────────────────────────────────────────────────
+// Records every cashier login/logout with timestamps for time-tracking.
+// One open shift per cashier per branch at a time.
+
+model CashierShift {
+  id               String    @id @default(uuid())
+  userId           String    // StoreUser.id
+  userName         String    // denormalized for fast queries
+  storeId          String    // the branch externalId they logged into
+  mainStoreId      String    // HQ externalId
+  loginAt          DateTime  @default(now())
+  logoutAt         DateTime? // null = still active
+  durationMinutes  Int?      // computed on logout
+  deviceInfo       String?   // browser / device
+  ipAddress        String?
+
+  user StoreUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([storeId])
+  @@index([mainStoreId])
+  @@index([userId])
+  @@index([storeId, loginAt])
+  @@index([mainStoreId, loginAt])
+  @@map("cashier_shifts")
 }
 
 // ─── Bill Payments ────────────────────────────────────────────────────────────

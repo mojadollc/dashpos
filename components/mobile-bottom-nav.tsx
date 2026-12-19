@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation"
 import Link from "next/link"
 import {
   Store, Package, TrendingUp, HandCoins, Star,
-  Brain, BarChart2, Users, Settings, MoreHorizontal, X, Truck, FileText, Smartphone, ListChecks, LogOut,
+  Brain, BarChart2, Users, Settings, MoreHorizontal, X, Truck, FileText, Smartphone, ListChecks, LogOut, Clock,
 } from "lucide-react"
 import { useState, useCallback } from "react"
 import { useAuth } from "@/hooks/use-auth"
@@ -42,6 +42,7 @@ const ITEM_COLORS: Record<string, [string, string]> = {
   "/loyalty":            ["#db2777", "#fce7f3"],  // pink
   "/market-intelligence":["#4338ca", "#e0e7ff"],  // indigo
   "/users":              ["#9333ea", "#f3e8ff"],  // purple
+  "/cashier-shifts":     ["#0891b2", "#cffafe"],  // cyan
   "/settings":           ["#475569", "#f1f5f9"],  // slate
 }
 
@@ -92,6 +93,7 @@ const MORE_GROUPS: NavGroup[] = [
     label: "Management",
     items: [
       { href: "/users", label: "Users", icon: Users, feature: "multiUser", permission: "manageUsers", ownerOnly: true },
+      { href: "/cashier-shifts", label: "Shifts", icon: Clock, permission: "manageUsers", ownerOnly: true },
       { href: "/settings", label: "Settings", icon: Settings, permission: "manageSettings", ownerOnly: true },
     ],
   },

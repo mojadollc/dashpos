@@ -35,8 +35,9 @@ const ROUTE_FEATURE_MAP: Record<string, keyof SubscriptionFeatures> = {
 
 // Routes only the owner or subadmin with explicit permission can access
 const PERMISSION_MAP: Record<string, "manageUsers" | "manageSettings"> = {
-  "/users":    "manageUsers",
-  "/settings": "manageSettings",
+  "/users":           "manageUsers",
+  "/cashier-shifts":  "manageUsers",
+  "/settings":        "manageSettings",
 }
 
 // Routes cashiers are allowed (everything else redirects to /pos)

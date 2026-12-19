@@ -83,13 +83,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     tokenRef.current = token
     // Token in localStorage — survives app backgrounding on mobile
     localStorage.setItem(SESSION_TOKEN_KEY, token)
+    // Store user id for shift logout (only id — no sensitive data)
+    if (u.id) localStorage.setItem("pos_current_user", JSON.stringify({ id: u.id, name: u.name }))
   }, [])
 
   const logout = useCallback(() => {
+    // Close the open cashier shift before clearing the session
+    const token = tokenRef.current
+    const storedUser = localStorage.getItem("pos_current_user")
+    const storeId = localStorage.getItem("pos_ext_id")
+    if (token) {
+      // Read userId from stored user if available
+      try {
+        const u = storedUser ? JSON.parse(storedUser) : null
+        if (u?.id) {
+          fetch("/api/cashier-shifts", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId: u.id }),
+          }).catch(() => {})
+        }
+      } catch { /* ignore */ }
+    }
     setUser(null)
     tokenRef.current = null
     localStorage.removeItem(SESSION_TOKEN_KEY)
-    // Also clear legacy keys
     localStorage.removeItem("pos_current_user")
   }, [])
 

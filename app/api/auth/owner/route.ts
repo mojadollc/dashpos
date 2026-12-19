@@ -22,6 +22,9 @@ export async function POST(req: NextRequest) {
           orderBy: { createdAt: "desc" },
         })
         const token = await createSession(owner.id, deviceInfo, ip)
+        prisma.cashierShift.create({
+          data: { userId: owner.id, userName: owner.name, storeId: identifier, mainStoreId: owner.mainExternalId || identifier, deviceInfo: deviceInfo ?? null, ipAddress: ip ?? null },
+        }).catch(() => {})
         return NextResponse.json({ token, user: { ...owner, updatedAt: owner.updatedAt.toISOString() }, subscription: sub ? { ...sub, endDate: sub.endDate?.toISOString() ?? null, startDate: sub.startDate?.toISOString() ?? null, createdAt: sub.createdAt?.toISOString() ?? null, updatedAt: sub.updatedAt?.toISOString() ?? null } : null })
       }
     }
@@ -55,6 +58,9 @@ export async function POST(req: NextRequest) {
     if (!owner) return NextResponse.json({ error: "Incorrect PIN. Please try again." }, { status: 401 })
 
     const token = await createSession(owner.id, deviceInfo, ip)
+    prisma.cashierShift.create({
+      data: { userId: owner.id, userName: owner.name, storeId: sub.externalId, mainStoreId: owner.mainExternalId || sub.externalId, deviceInfo: deviceInfo ?? null, ipAddress: ip ?? null },
+    }).catch(() => {})
     return NextResponse.json({ token, user: { ...owner, updatedAt: owner.updatedAt.toISOString() }, subscription: { ...sub, endDate: sub.endDate?.toISOString() ?? null, startDate: sub.startDate?.toISOString() ?? null, createdAt: sub.createdAt?.toISOString() ?? null, updatedAt: sub.updatedAt?.toISOString() ?? null } })
   } catch (err) {
     console.error("owner login error:", err)
