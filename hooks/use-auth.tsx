@@ -18,9 +18,10 @@ interface AuthState {
 }
 
 const SESSION_TOKEN_KEY = "pos_session_token"
-const VERIFY_INTERVAL_MS = 10 * 60 * 1000  // 10 minutes
-const VERIFY_COOLDOWN_MS = 5 * 60 * 1000   // skip re-check if last check < 5 min ago
-const VERIFY_RETRY_DELAY_MS = 30 * 1000    // wait 30s before retrying after network error
+const VERIFY_INTERVAL_MS  = 30 * 60 * 1000  // 30 minutes — POS machines stay on all day
+const VERIFY_COOLDOWN_MS  = 15 * 60 * 1000  // skip re-check if last check < 15 min ago
+const VERIFY_RETRY_DELAY_MS = 2 * 60 * 1000 // wait 2 min before retrying after network error
+const STARTUP_GRACE_MS    = 60 * 1000       // never logout within 60s of app start (handles cold boot)
 
 const AuthContext = createContext<AuthState>({
   user: null, loading: true,
@@ -39,6 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const lastCheckedAtRef       = useRef<number>(0)
   const lastErrorAtRef         = useRef<number>(0)
 
+  const startupTimeRef = useRef<number>(Date.now())
+
   // On mount: restore token from localStorage and immediately verify against DB
   useEffect(() => {
     const token = localStorage.getItem(SESSION_TOKEN_KEY)
@@ -50,10 +53,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Fetch fresh user from DB — never trust stale localStorage user data
     fetch(`/api/auth/verify?token=${token}`, { cache: "no-store" })
       .then(r => {
-        if (!r.ok) throw new Error("server_error")  // 5xx / network — stay logged in
+        // 5xx or 503 (DB error) — stay logged in, treat as network error
+        if (r.status >= 500) throw new Error("server_error")
+        if (!r.ok) throw new Error("server_error")
         return r.json()
       })
-      .then(({ valid, user: freshUser }) => {
+      .then(({ valid, user: freshUser, error }) => {
+        // Server-side error in JSON body — stay logged in
+        if (error === "server_error") { lastErrorAtRef.current = Date.now(); return }
         if (valid && freshUser) {
           setUser(freshUser)
           lastCheckedAtRef.current = Date.now()
@@ -66,7 +73,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .catch(() => {
         // Network error or server error on startup — keep user logged in
-        // Background polling will re-verify when connectivity is restored
         lastErrorAtRef.current = Date.now()
       })
       .finally(() => setLoading(false))
@@ -99,22 +105,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const check = async (force = false) => {
       const now = Date.now()
+      // Never logout within the startup grace period — handles cold boot / slow DB
+      if (now - startupTimeRef.current < STARTUP_GRACE_MS) return
       if (!force && now - lastCheckedAtRef.current < VERIFY_COOLDOWN_MS) return
-      // If we recently had a network error, back off — don't hammer the server
+      // If we recently had a network/server error, back off — don't hammer the server
       if (now - lastErrorAtRef.current < VERIFY_RETRY_DELAY_MS) return
       if (!tokenRef.current) return  // no token = already logged out, don't redirect
       try {
         const res = await fetch(`/api/auth/verify?token=${tokenRef.current}`, { cache: "no-store" })
         if (cancelled) return
-        if (!res.ok) {
-          // Server error (5xx) or network hiccup — do NOT logout, just back off
-          lastErrorAtRef.current = Date.now()
-          return
-        }
-        const { valid, user: freshUser } = await res.json()
+        // 5xx / 503 = DB or server error — stay logged in, back off
+        if (res.status >= 500) { lastErrorAtRef.current = Date.now(); return }
+        if (!res.ok) { lastErrorAtRef.current = Date.now(); return }
+        const { valid, user: freshUser, error } = await res.json()
         if (cancelled) return
+        // Server returned an error body — stay logged in
+        if (error) { lastErrorAtRef.current = Date.now(); return }
         lastCheckedAtRef.current = Date.now()
-        if (!valid) {
+        if (valid === false) {
           // Server explicitly says token is invalid — only then logout
           logout()
           router.replace("/login")
@@ -128,7 +136,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     const interval = setInterval(() => check(true), VERIFY_INTERVAL_MS)
-    const onVisible = () => { if (document.visibilityState === "visible") check() }
+    // On visibility change: only re-check if we haven't checked recently
+    // This prevents logout when the screen wakes up on a POS machine
+    const onVisible = () => { if (document.visibilityState === "visible") check(false) }
     document.addEventListener("visibilitychange", onVisible)
     return () => {
       cancelled = true

@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db/client"
 
-const SESSION_TTL_DAYS = 90  // 90 days — long enough for mobile apps
+const SESSION_TTL_DAYS = 180  // 6 months — POS machines stay logged in long-term
 
 export async function createSession(
   userId: string,
@@ -19,26 +19,44 @@ export async function createSession(
 export async function touchSession(token: string): Promise<void> {
   const expiresAt = new Date()
   expiresAt.setDate(expiresAt.getDate() + SESSION_TTL_DAYS)
-  await prisma.userSession.update({
-    where: { token },
-    data: { lastSeenAt: new Date(), expiresAt },
-  }).catch(() => {}) // ignore if session was already deleted
+  try {
+    await prisma.userSession.update({
+      where: { token },
+      data: { lastSeenAt: new Date(), expiresAt },
+    })
+  } catch {
+    // Session row missing — ignore, getSessionUser will return null and handle it
+  }
 }
 
-// Returns the full user attached to a valid session, or null
-export async function getSessionUser(token: string) {
-  const session = await prisma.userSession.findUnique({
-    where: { token },
-    include: {
-      user: {
-        select: {
-          id: true, externalId: true, name: true, username: true,
-          role: true, isActive: true, allowedFeatures: true,
-          permissions: true, updatedAt: true,
+// Returns the full user attached to a valid session, or null.
+// Returns undefined on DB/network error so callers can distinguish
+// "invalid session" (null) from "DB unavailable" (undefined).
+export async function getSessionUser(token: string): Promise<
+  | { id: string; externalId: string; name: string; username: string; role: string; isActive: boolean; allowedFeatures: any; permissions: any; updatedAt: Date }
+  | null
+  | undefined
+> {
+  try {
+    const session = await prisma.userSession.findUnique({
+      where: { token },
+      include: {
+        user: {
+          select: {
+            id: true, externalId: true, name: true, username: true,
+            role: true, isActive: true, allowedFeatures: true,
+            permissions: true, updatedAt: true,
+          },
         },
       },
-    },
-  })
-  if (!session || session.expiresAt < new Date() || !session.user.isActive) return null
-  return session.user
+    })
+    if (!session) return null
+    if (session.expiresAt < new Date()) return null
+    if (!session.user.isActive) return null
+    return session.user
+  } catch {
+    // DB unavailable — return undefined so the verify endpoint can respond
+    // with a "server error" instead of "invalid session"
+    return undefined
+  }
 }

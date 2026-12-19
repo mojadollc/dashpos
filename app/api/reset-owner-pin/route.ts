@@ -27,7 +27,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "No owner account found for this store. Contact support." }, { status: 404 })
     }
 
-    // Revoke all sessions so every logged-in device is forced to re-login with the new PIN
+    // Revoke all sessions so every logged-in device is forced to re-login with the new PIN.
+    // We delete them here intentionally — the client will get valid:false on next verify
+    // and redirect to /login with a clean state (not a loop) because the login page
+    // is always accessible and the new PIN is already in the email.
     const owners = await prisma.storeUser.findMany({
       where: { externalId: sub.externalId, role: "owner" },
       select: { id: true },
@@ -35,7 +38,7 @@ export async function POST(req: NextRequest) {
     if (owners.length > 0) {
       await prisma.userSession.deleteMany({
         where: { userId: { in: owners.map(o => o.id) } },
-      })
+      }).catch(() => {}) // non-fatal if user_sessions table has issues
     }
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://payroo.xyz"
