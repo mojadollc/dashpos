@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
     })
     if (!sub) return NextResponse.json({ error: "No account found with that email." }, { status: 404 })
 
-    const tempPin = String(Math.floor(100000 + Math.random() * 900000))
+    const tempPin = String(Math.floor(1000 + Math.random() * 9000)) // 4-digit temp PIN
 
     // Update the StoreUser PIN for all owner users under this store
     const updated = await prisma.storeUser.updateMany({

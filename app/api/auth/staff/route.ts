@@ -19,8 +19,7 @@ export async function POST(req: NextRequest) {
           })
         : null
 
-      // Second: try cross-branch match via mainExternalId
-      // This allows a cashier registered under HQ to log in at any branch
+      // Second: cross-branch match via mainExternalId
       if (!user) {
         user = await prisma.storeUser.findFirst({
           where: { username: cleanUsername, pin: cleanPin, isActive: true },
@@ -29,31 +28,60 @@ export async function POST(req: NextRequest) {
 
       if (!user) return NextResponse.json({ error: "Invalid username or PIN." }, { status: 401 })
 
-      // Resolve which store/branch this login is for
-      // If storeId was provided and differs from user.externalId, the cashier is
-      // logging into a branch — record the active branch in the response
-      const activeStoreId = storeId?.trim() || user.externalId
-      const mainStoreId   = user.mainExternalId || user.externalId
+      const mainStoreId = user.mainExternalId || user.externalId
 
+      // Fetch all active branches under this HQ so the client can show a picker
+      const allBranches = await prisma.storeBranch.findMany({
+        where: { mainExternalId: mainStoreId, isActive: true },
+        orderBy: { branchName: "asc" },
+        select: { id: true, branchExternalId: true, branchName: true, address: true },
+      })
+
+      // Build branch list: include the main store + all branches
+      // so the cashier can also choose to log into HQ
+      const mainSub = await prisma.customerSubscription.findFirst({
+        where: { externalId: mainStoreId },
+        select: { storeName: true },
+      })
+
+      const branchList = [
+        // Main store as first option
+        {
+          id: "main",
+          branchExternalId: mainStoreId,
+          branchName: mainSub?.storeName || "Main Store",
+          address: "",
+        },
+        ...allBranches,
+      ]
+
+      // If only 1 option (no branches) — skip picker, login directly
+      const activeStoreId = storeId?.trim() || user.externalId
       const token = await createSession(user.id, deviceInfo, ip)
 
-      // Record shift login (fire-and-forget — don't fail login if this errors)
-      prisma.cashierShift.create({
-        data: {
-          userId:     user.id,
-          userName:   user.name,
-          storeId:    activeStoreId,
-          mainStoreId,
-          deviceInfo: deviceInfo ?? null,
-          ipAddress:  ip ?? null,
-        },
-      }).catch(err => console.error("[cashier-shift] login record failed:", err))
+      if (allBranches.length === 0) {
+        // Single store — record shift and return
+        prisma.cashierShift.create({
+          data: { userId: user.id, userName: user.name, storeId: activeStoreId, mainStoreId, deviceInfo: deviceInfo ?? null, ipAddress: ip ?? null },
+        }).catch(() => {})
 
+        return NextResponse.json({
+          token,
+          user: { ...user, updatedAt: user.updatedAt.toISOString() },
+          activeStoreId,
+          mainStoreId,
+          branches: null, // no picker needed
+        })
+      }
+
+      // Multi-branch — return branches list, client will show picker
+      // Shift is recorded AFTER branch is selected (via /api/cashier-shifts POST)
       return NextResponse.json({
         token,
         user: { ...user, updatedAt: user.updatedAt.toISOString() },
         activeStoreId,
         mainStoreId,
+        branches: branchList,
       })
     }
 
@@ -66,19 +94,13 @@ export async function POST(req: NextRequest) {
     if (!user) return NextResponse.json({ error: "Invalid Store ID or PIN." }, { status: 401 })
 
     const token = await createSession(user.id, deviceInfo, ip)
+    const mainStoreId = user.mainExternalId || user.externalId
 
     prisma.cashierShift.create({
-      data: {
-        userId:     user.id,
-        userName:   user.name,
-        storeId:    storeId.trim(),
-        mainStoreId: user.mainExternalId || user.externalId,
-        deviceInfo: deviceInfo ?? null,
-        ipAddress:  ip ?? null,
-      },
-    }).catch(err => console.error("[cashier-shift] login record failed:", err))
+      data: { userId: user.id, userName: user.name, storeId: storeId.trim(), mainStoreId, deviceInfo: deviceInfo ?? null, ipAddress: ip ?? null },
+    }).catch(() => {})
 
-    return NextResponse.json({ token, user: { ...user, updatedAt: user.updatedAt.toISOString() } })
+    return NextResponse.json({ token, user: { ...user, updatedAt: user.updatedAt.toISOString() }, activeStoreId: storeId.trim(), mainStoreId })
   } catch (err) {
     console.error("staff login error:", err)
     return NextResponse.json({ error: "Login failed. Please try again." }, { status: 500 })

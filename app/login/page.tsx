@@ -3,31 +3,58 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { Loader2 } from "lucide-react"
+import { Loader2, Building2, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/hooks/use-auth"
 import { buildSession, setSession, clearSession } from "@/lib/pos-session"
 import { useAppLogo } from "@/hooks/use-app-logo"
 
-type Step = "identifier" | "pin" | "forgot"
+const PIN_LENGTH = 4
+
+type Step = "identifier" | "pin" | "branch" | "forgot"
 type LoginMode = "owner" | "staff"
 
+interface Branch {
+  id: string
+  branchExternalId: string
+  branchName: string
+  address?: string
+}
+
 export default function LoginPage() {
-  const { toast } = useToast()
   const { login } = useAuth()
+  const { toast: showToast } = useToast()
   const appLogo = useAppLogo()
 
-  const [step, setStep] = useState<Step>("identifier")
+  const [step, setStep]           = useState<Step>("identifier")
   const [loginMode, setLoginMode] = useState<LoginMode>("owner")
   const [identifier, setIdentifier] = useState("")
-  const [username, setUsername] = useState("")
-  const [pin, setPin] = useState("")
-  const [loading, setLoading] = useState(false)
+  const [username, setUsername]   = useState("")
+  const [pin, setPin]             = useState("")
+  const [loading, setLoading]     = useState(false)
   const [activeKey, setActiveKey] = useState<string | null>(null)
   const [resetEmail, setResetEmail] = useState("")
   const [resetSent, setResetSent] = useState(false)
 
+  // Branch picker state
+  const [branches, setBranches]         = useState<Branch[]>([])
+  const [pendingUser, setPendingUser]   = useState<any>(null)
+  const [pendingToken, setPendingToken] = useState<string>("")
+  const [pendingMainId, setPendingMainId] = useState<string>("")
+
+  const resetMode = (mode: LoginMode) => {
+    setLoginMode(mode)
+    setStep("identifier")
+    setPin("")
+    setUsername("")
+    setIdentifier("")
+    setBranches([])
+    setPendingUser(null)
+    setPendingToken("")
+  }
+
+  // ── Forgot PIN ──────────────────────────────────────────────────────────────
   const handleForgotPin = async () => {
     if (!resetEmail.trim()) return
     setLoading(true)
@@ -39,19 +66,61 @@ export default function LoginPage() {
       })
       const data = await res.json()
       if (!res.ok) {
-        toast({ title: "Failed", description: data.error || "Could not send reset email.", variant: "destructive" })
+        showToast({ title: "Failed", description: data.error || "Could not send reset email.", variant: "destructive" })
         return
       }
       setResetSent(true)
     } catch (err: any) {
-      toast({ title: "Error", description: err.message, variant: "destructive" })
+      showToast({ title: "Error", description: err.message, variant: "destructive" })
     } finally {
       setLoading(false)
     }
   }
 
+  // ── Finalize login after branch is chosen (or skipped) ─────────────────────
+  const finalizeLogin = async (user: any, token: string, storeId: string, mainStoreId: string) => {
+    clearSession()
+    try {
+      const subRes = await fetch(`/api/subscription?externalId=${storeId}`)
+      const subJson = await subRes.json()
+      if (subJson.data) setSession(buildSession(storeId, subJson.data))
+      else {
+        localStorage.setItem("pos_ext_id", storeId)
+        localStorage.setItem("pos_main_ext_id", mainStoreId)
+      }
+    } catch {
+      localStorage.setItem("pos_ext_id", storeId)
+      localStorage.setItem("pos_main_ext_id", mainStoreId)
+    }
+    login(user, token)
+    window.location.href = "/pos"
+  }
+
+  // ── Branch selected ─────────────────────────────────────────────────────────
+  const handleBranchSelect = async (branch: Branch) => {
+    if (!pendingUser || !pendingToken) return
+    setLoading(true)
+    try {
+      // Record shift for the chosen branch
+      await fetch("/api/cashier-shifts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId:      pendingUser.id,
+          userName:    pendingUser.name,
+          storeId:     branch.branchExternalId,
+          mainStoreId: pendingMainId,
+        }),
+      }).catch(() => {})
+      await finalizeLogin(pendingUser, pendingToken, branch.branchExternalId, pendingMainId)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // ── Staff / Cashier login ───────────────────────────────────────────────────
   const handleStaffSubmit = async (pinValue: string) => {
-    if (!username.trim() || pinValue.length !== 6) return
+    if (!username.trim() || pinValue.length !== PIN_LENGTH) return
     setLoading(true)
     try {
       const res = await fetch("/api/auth/staff", {
@@ -61,33 +130,36 @@ export default function LoginPage() {
       })
       const data = await res.json()
       if (!res.ok) {
-        toast({ title: "Login failed", description: data.error || "Check your credentials.", variant: "destructive" })
+        showToast({ title: "Login failed", description: data.error || "Check your credentials.", variant: "destructive" })
         setPin("")
         return
       }
-      const { user, token } = data
-      const storeId = user.externalId
-      clearSession()
-      try {
-        const subRes = await fetch(`/api/subscription?externalId=${storeId}`)
-        const subJson = await subRes.json()
-        if (subJson.data) setSession(buildSession(storeId, subJson.data))
-        else { localStorage.setItem("pos_ext_id", storeId); localStorage.setItem("pos_main_ext_id", storeId) }
-      } catch {
-        localStorage.setItem("pos_ext_id", storeId)
-        localStorage.setItem("pos_main_ext_id", storeId)
+
+      const { user, token, mainStoreId, branches: availableBranches } = data
+
+      // If cashier has multiple branches → show branch picker
+      if (availableBranches && availableBranches.length > 1) {
+        setPendingUser(user)
+        setPendingToken(token)
+        setPendingMainId(mainStoreId)
+        setBranches(availableBranches)
+        setStep("branch")
+        return
       }
-      login(user, token)
-      window.location.href = "/pos"
+
+      // Single branch or no branches — login directly
+      const storeId = data.activeStoreId || user.externalId
+      await finalizeLogin(user, token, storeId, mainStoreId || storeId)
     } catch (err: any) {
-      toast({ title: "Login failed", description: err.message, variant: "destructive" })
+      showToast({ title: "Login failed", description: err.message, variant: "destructive" })
     } finally {
       setLoading(false)
     }
   }
 
-  const handleSubmit = async (pinValue: string) => {
-    if (!identifier.trim() || pinValue.length !== 6) return
+  // ── Owner login ─────────────────────────────────────────────────────────────
+  const handleOwnerSubmit = async (pinValue: string) => {
+    if (!identifier.trim() || pinValue.length !== PIN_LENGTH) return
     setLoading(true)
     try {
       const res = await fetch("/api/auth/owner", {
@@ -96,54 +168,59 @@ export default function LoginPage() {
         body: JSON.stringify({ email: identifier.trim(), pin: pinValue }),
       })
       const data = await res.json()
-
       if (!res.ok) {
-        toast({ title: "Login failed", description: data.error || "Check your credentials.", variant: "destructive" })
+        showToast({ title: "Login failed", description: data.error || "Check your credentials.", variant: "destructive" })
         setPin("")
         return
       }
-
       const { user, token } = data
       const storeId = user.externalId
-
-      clearSession()
-      try {
-        const subRes = await fetch(`/api/subscription?externalId=${storeId}`)
-        const subJson = await subRes.json()
-        if (subJson.data) {
-          setSession(buildSession(storeId, subJson.data))
-        } else {
-          localStorage.setItem("pos_ext_id", storeId)
-          localStorage.setItem("pos_main_ext_id", storeId)
-        }
-      } catch {
-        localStorage.setItem("pos_ext_id", storeId)
-        localStorage.setItem("pos_main_ext_id", storeId)
-      }
-
-      login(user, token)
-      window.location.href = "/pos"
+      await finalizeLogin(user, token, storeId, storeId)
     } catch (err: any) {
-      toast({ title: "Login failed", description: err.message, variant: "destructive" })
+      showToast({ title: "Login failed", description: err.message, variant: "destructive" })
     } finally {
       setLoading(false)
     }
   }
 
+  // ── Numpad ──────────────────────────────────────────────────────────────────
   const pressKey = (key: string) => {
     setActiveKey(key)
     setTimeout(() => setActiveKey(null), 120)
     if (key === "⌫") {
       setPin(v => v.slice(0, -1))
-    } else if (pin.length < 6) {
+    } else if (pin.length < PIN_LENGTH) {
       const next = pin + key
       setPin(next)
-      if (next.length === 6) setTimeout(() => loginMode === "staff" ? handleStaffSubmit(next) : handleSubmit(next), 200)
+      if (next.length === PIN_LENGTH) {
+        setTimeout(() => loginMode === "staff" ? handleStaffSubmit(next) : handleOwnerSubmit(next), 200)
+      }
     }
   }
 
   const numpadKeys = ["1","2","3","4","5","6","7","8","9","","0","⌫"]
   const isIdentifierReady = identifier.trim().length >= 4
+  const isUsernameReady   = username.trim().length >= 2
+
+  // ── Step labels ─────────────────────────────────────────────────────────────
+  const stepCount = loginMode === "staff" ? 3 : 2 // staff has branch step potentially
+  const currentStep = step === "identifier" ? 1 : step === "pin" ? 2 : step === "branch" ? 3 : 1
+
+  const headingText = () => {
+    if (step === "forgot")  return "Reset PIN"
+    if (step === "pin")     return "Enter your PIN"
+    if (step === "branch")  return "Select Branch"
+    if (loginMode === "staff") return "Staff Login"
+    return "Kumusta! 👋"
+  }
+
+  const subText = () => {
+    if (step === "forgot")  return "We'll email you a new PIN"
+    if (step === "pin")     return loginMode === "staff" ? `@${username}` : identifier
+    if (step === "branch")  return `Welcome, ${pendingUser?.name || username}! Choose your branch`
+    if (loginMode === "staff") return "Sign in with your username"
+    return "Sign in to your store"
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: "rgb(243, 234, 214)" }}>
@@ -156,7 +233,7 @@ export default function LoginPage() {
             className={`flex-1 h-10 rounded-xl text-[13px] font-bold transition-all ${
               loginMode === "owner" ? "bg-amber-900 text-amber-50 shadow" : "text-amber-900/60"
             }`}
-            onClick={() => { setLoginMode("owner"); setStep("identifier"); setPin(""); setUsername("") }}
+            onClick={() => resetMode("owner")}
           >
             Owner
           </button>
@@ -165,7 +242,7 @@ export default function LoginPage() {
             className={`flex-1 h-10 rounded-xl text-[13px] font-bold transition-all ${
               loginMode === "staff" ? "bg-amber-900 text-amber-50 shadow" : "text-amber-900/60"
             }`}
-            onClick={() => { setLoginMode("staff"); setStep("identifier"); setPin(""); setIdentifier("") }}
+            onClick={() => resetMode("staff")}
           >
             Staff / Cashier
           </button>
@@ -177,60 +254,139 @@ export default function LoginPage() {
             <img src={appLogo} alt="Payroo" className="h-8 w-8 rounded-xl" />
           </div>
           <p className="text-[13px] font-semibold text-amber-900/50 uppercase tracking-widest mb-1">Payroo POS</p>
-          <h1 className="text-[28px] font-black text-amber-950 leading-tight tracking-tight">
-            {step === "forgot" ? "Reset PIN" : step === "pin" ? "Enter your PIN" : loginMode === "staff" ? "Staff Login" : "Kumusta! 👋"}
-          </h1>
-          <p className="text-[14px] text-amber-900/60 mt-1">
-            {step === "forgot" ? "We'll email you a new PIN" : step === "pin" ? (loginMode === "staff" ? username : identifier) : loginMode === "staff" ? "Sign in with your username" : "Sign in to your store"}
-          </p>
+          <h1 className="text-[28px] font-black text-amber-950 leading-tight tracking-tight">{headingText()}</h1>
+          <p className="text-[14px] text-amber-900/60 mt-1">{subText()}</p>
         </div>
 
         {/* Step indicator */}
-        <div className="flex items-center gap-2 mb-8">
-          <div className={`h-1.5 rounded-full flex-1 transition-all ${step === "identifier" ? "bg-amber-900" : "bg-amber-900/30"}`} />
-          <div className={`h-1.5 rounded-full flex-1 transition-all ${step === "pin" ? "bg-amber-900" : "bg-amber-900/20"}`} />
-        </div>
+        {step !== "forgot" && (
+          <div className="flex items-center gap-2 mb-8">
+            <div className={`h-1.5 rounded-full flex-1 transition-all ${step === "identifier" ? "bg-amber-900" : "bg-amber-900/30"}`} />
+            <div className={`h-1.5 rounded-full flex-1 transition-all ${step === "pin" ? "bg-amber-900" : "bg-amber-900/20"}`} />
+            {loginMode === "staff" && (
+              <div className={`h-1.5 rounded-full flex-1 transition-all ${step === "branch" ? "bg-amber-900" : "bg-amber-900/15"}`} />
+            )}
+          </div>
+        )}
 
-        {/* Input display */}
-        <div className="mb-8">
-          {step === "identifier" ? (
-            <div>
-              <p className="text-[11px] font-bold text-amber-900/50 uppercase tracking-widest mb-3">
-                {loginMode === "staff" ? "Username" : "Store ID or Email"}
-              </p>
-              <input
-                type="text"
-                autoFocus
-                value={loginMode === "staff" ? username : identifier}
-                onChange={e => loginMode === "staff" ? setUsername(e.target.value.toLowerCase().replace(/\s/g, "")) : setIdentifier(e.target.value)}
-                onKeyDown={e => e.key === "Enter" && (loginMode === "staff" ? username.trim().length >= 2 : isIdentifierReady) && setStep("pin")}
-                placeholder={loginMode === "staff" ? "e.g. maria" : "123456 or your@email.com"}
-                className="w-full h-14 rounded-2xl bg-white/60 border border-amber-900/20 px-4 text-[16px] font-semibold text-amber-950 placeholder:text-amber-900/30 focus:outline-none focus:border-amber-900/50 focus:bg-white/80"
-              />
-              {loginMode === "staff" && <p className="text-[12px] text-amber-900/50 mt-2">Enter the username set by your store owner</p>}
+        {/* ── Step: Identifier ── */}
+        {step === "identifier" && (
+          <div className="mb-8">
+            <p className="text-[11px] font-bold text-amber-900/50 uppercase tracking-widest mb-3">
+              {loginMode === "staff" ? "Username" : "Store ID or Email"}
+            </p>
+            <input
+              type="text"
+              autoFocus
+              value={loginMode === "staff" ? username : identifier}
+              onChange={e => loginMode === "staff"
+                ? setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))
+                : setIdentifier(e.target.value)
+              }
+              onKeyDown={e => {
+                if (e.key === "Enter") {
+                  if (loginMode === "staff" && isUsernameReady) setStep("pin")
+                  if (loginMode === "owner" && isIdentifierReady) setStep("pin")
+                }
+              }}
+              placeholder={loginMode === "staff" ? "e.g. maria" : "123456 or your@email.com"}
+              className="w-full h-14 rounded-2xl bg-white/60 border border-amber-900/20 px-4 text-[16px] font-semibold text-amber-950 placeholder:text-amber-900/30 focus:outline-none focus:border-amber-900/50 focus:bg-white/80"
+            />
+            {loginMode === "staff" && (
+              <p className="text-[12px] text-amber-900/50 mt-2">Enter the username set by your store owner</p>
+            )}
+          </div>
+        )}
+
+        {/* ── Step: PIN ── */}
+        {step === "pin" && (
+          <div className="mb-8">
+            <p className="text-[11px] font-bold text-amber-900/50 uppercase tracking-widest mb-3">{PIN_LENGTH}-Digit PIN</p>
+            <div className="flex items-center justify-center gap-5">
+              {Array.from({ length: PIN_LENGTH }).map((_, i) => (
+                <div
+                  key={i}
+                  className={`rounded-full transition-all duration-150 ${
+                    i < pin.length
+                      ? "h-5 w-5 bg-amber-900 shadow-md"
+                      : i === pin.length
+                      ? "h-4 w-4 bg-amber-900/20 border-2 border-amber-900/50"
+                      : "h-3.5 w-3.5 bg-amber-900/15"
+                  }`}
+                />
+              ))}
             </div>
-          ) : (
-            <div>
-              <p className="text-[11px] font-bold text-amber-900/50 uppercase tracking-widest mb-3">6-Digit PIN</p>
-              <div className="flex items-center justify-center gap-4">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className={`rounded-full transition-all duration-150 ${
-                      i < pin.length
-                        ? "h-4 w-4 bg-amber-900 shadow-md"
-                        : i === pin.length
-                        ? "h-3.5 w-3.5 bg-amber-900/20 border-2 border-amber-900/50"
-                        : "h-3 w-3 bg-amber-900/15"
-                    }`}
-                  />
-                ))}
+          </div>
+        )}
+
+        {/* ── Step: Branch picker ── */}
+        {step === "branch" && (
+          <div className="mb-6 space-y-3">
+            {branches.map(branch => (
+              <button
+                key={branch.id}
+                type="button"
+                disabled={loading}
+                onClick={() => handleBranchSelect(branch)}
+                className="w-full flex items-center justify-between p-4 rounded-2xl bg-white/70 border border-amber-900/15 hover:bg-white/90 active:scale-[0.98] transition-all text-left"
+                style={{ WebkitTapHighlightColor: "transparent" }}
+              >
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-amber-900/10 flex items-center justify-center">
+                    <Building2 className="h-5 w-5 text-amber-900/60" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-amber-950 text-[15px]">{branch.branchName}</p>
+                    {branch.address && (
+                      <p className="text-[12px] text-amber-900/50 mt-0.5">{branch.address}</p>
+                    )}
+                    <p className="text-[11px] text-amber-900/40 mt-0.5">ID: {branch.branchExternalId}</p>
+                  </div>
+                </div>
+                <ChevronRight className="h-5 w-5 text-amber-900/30 shrink-0" />
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* ── Step: Forgot PIN ── */}
+        {step === "forgot" && (
+          <div className="mb-6 space-y-4">
+            {resetSent ? (
+              <div className="rounded-2xl bg-green-50 border border-green-200 p-5 text-center space-y-2">
+                <p className="text-2xl">📧</p>
+                <p className="font-bold text-green-800">Check your email!</p>
+                <p className="text-[13px] text-green-700">
+                  A new temporary PIN has been sent to <strong>{resetEmail}</strong>. Use it to log in, then change your PIN in User Management.
+                </p>
+                <button
+                  type="button"
+                  className="mt-2 text-[13px] text-amber-900/60 font-semibold underline"
+                  onClick={() => { setStep("identifier"); setResetSent(false); setResetEmail("") }}
+                >
+                  Back to login
+                </button>
               </div>
-            </div>
-          )}
-        </div>
+            ) : (
+              <>
+                <p className="text-[13px] text-amber-900/60">
+                  Enter the email address registered to your store. We'll send you a new temporary PIN.
+                </p>
+                <input
+                  type="email"
+                  autoFocus
+                  value={resetEmail}
+                  onChange={e => setResetEmail(e.target.value)}
+                  onKeyDown={e => e.key === "Enter" && handleForgotPin()}
+                  placeholder="your@email.com"
+                  className="w-full h-14 rounded-2xl bg-white/60 border border-amber-900/20 px-4 text-[16px] font-semibold text-amber-950 placeholder:text-amber-900/30 focus:outline-none focus:border-amber-900/50 focus:bg-white/80"
+                />
+              </>
+            )}
+          </div>
+        )}
 
-        {/* Numpad — only for PIN step */}
+        {/* ── Numpad (PIN step only) ── */}
         {step === "pin" && (
           <div className="grid grid-cols-3 gap-3 mb-6">
             {numpadKeys.map((key, i) => (
@@ -258,50 +414,30 @@ export default function LoginPage() {
           </div>
         )}
 
-        {/* Forgot PIN step */}
-        {step === "forgot" && (
-          <div className="mb-6 space-y-4">
-            {resetSent ? (
-              <div className="rounded-2xl bg-green-50 border border-green-200 p-5 text-center space-y-2">
-                <p className="text-2xl">📧</p>
-                <p className="font-bold text-green-800">Check your email!</p>
-                <p className="text-[13px] text-green-700">A new temporary PIN has been sent to <strong>{resetEmail}</strong>. Use it to log in, then change your PIN in User Management.</p>
-                <button
-                  type="button"
-                  className="mt-2 text-[13px] text-amber-900/60 font-semibold underline"
-                  onClick={() => { setStep("identifier"); setResetSent(false); setResetEmail("") }}
-                >
-                  Back to login
-                </button>
-              </div>
-            ) : (
-              <>
-                <p className="text-[13px] text-amber-900/60">Enter the email address registered to your store. We'll send you a new temporary PIN.</p>
-                <input
-                  type="email"
-                  autoFocus
-                  value={resetEmail}
-                  onChange={e => setResetEmail(e.target.value)}
-                  onKeyDown={e => e.key === "Enter" && handleForgotPin()}
-                  placeholder="your@email.com"
-                  className="w-full h-14 rounded-2xl bg-white/60 border border-amber-900/20 px-4 text-[16px] font-semibold text-amber-950 placeholder:text-amber-900/30 focus:outline-none focus:border-amber-900/50 focus:bg-white/80"
-                />
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Action button */}
-        {step === "identifier" ? (
+        {/* ── Action buttons ── */}
+        {step === "identifier" && (
           <Button
             size="lg"
             className="w-full h-14 text-[16px] font-bold rounded-2xl shadow-md bg-amber-900 hover:bg-amber-800 text-amber-50 border-0"
-            disabled={(loginMode === "staff" ? username.trim().length < 2 : !isIdentifierReady) || loading}
+            disabled={(loginMode === "staff" ? !isUsernameReady : !isIdentifierReady) || loading}
             onClick={() => setStep("pin")}
           >
             Next →
           </Button>
-        ) : step === "forgot" && !resetSent ? (
+        )}
+
+        {step === "pin" && (
+          <Button
+            size="lg"
+            className="w-full h-14 text-[16px] font-bold rounded-2xl shadow-md bg-amber-900 hover:bg-amber-800 text-amber-50 border-0"
+            disabled={pin.length !== PIN_LENGTH || loading}
+            onClick={() => loginMode === "staff" ? handleStaffSubmit(pin) : handleOwnerSubmit(pin)}
+          >
+            {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Signing in…</> : "Sign in"}
+          </Button>
+        )}
+
+        {step === "forgot" && !resetSent && (
           <Button
             size="lg"
             className="w-full h-14 text-[16px] font-bold rounded-2xl shadow-md bg-amber-900 hover:bg-amber-800 text-amber-50 border-0"
@@ -310,32 +446,18 @@ export default function LoginPage() {
           >
             {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Sending…</> : "Send Reset PIN 📧"}
           </Button>
-        ) : step === "pin" ? (
-          <Button
-            size="lg"
-            className="w-full h-14 text-[16px] font-bold rounded-2xl shadow-md bg-amber-900 hover:bg-amber-800 text-amber-50 border-0"
-            disabled={pin.length !== 6 || loading}
-            onClick={() => loginMode === "staff" ? handleStaffSubmit(pin) : handleSubmit(pin)}
-          >
-            {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Signing in…</> : "Sign in"}
-          </Button>
-        ) : null}
+        )}
 
-        {/* Footer */}
+        {/* ── Footer ── */}
         <div className="mt-4 flex items-center justify-between">
-          {step === "pin" ? (
+          {(step === "pin" || step === "forgot" || step === "branch") ? (
             <button
               type="button"
               className="text-[13px] text-amber-900/50 font-medium"
-              onClick={() => { setStep("identifier"); setPin("") }}
-            >
-              ← Back
-            </button>
-          ) : step === "forgot" ? (
-            <button
-              type="button"
-              className="text-[13px] text-amber-900/50 font-medium"
-              onClick={() => { setStep("identifier"); setPin("") }}
+              onClick={() => {
+                if (step === "branch") { setStep("pin"); setPin(""); setBranches([]) }
+                else { setStep("identifier"); setPin("") }
+              }}
             >
               ← Back
             </button>
@@ -344,7 +466,7 @@ export default function LoginPage() {
               New store? Register
             </Link>
           )}
-          {step !== "forgot" && loginMode === "owner" && (
+          {step !== "forgot" && step !== "branch" && loginMode === "owner" && (
             <button
               type="button"
               className="text-[13px] text-amber-900/60 font-semibold underline underline-offset-2"

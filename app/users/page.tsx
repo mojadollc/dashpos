@@ -153,8 +153,8 @@ function UsersPageContent() {
       toast({ title: "Please fill in all fields", variant: "destructive" })
       return
     }
-    if (form.pin.length !== 6) {
-      toast({ title: "PIN must be exactly 6 digits", variant: "destructive" })
+    if (form.pin.length !== 4) {
+      toast({ title: "PIN must be exactly 4 digits", variant: "destructive" })
       return
     }
     // Cashiers can only be added by owner/subadmin; only owner can add subadmin
@@ -620,15 +620,15 @@ function UserForm({ form, setForm, showPin, setShowPin, saving, editing, planFea
         <p className="text-xs text-muted-foreground">Lowercase, no spaces. Used to log in.</p>
       </div>
       <div className="space-y-1">
-        <Label>PIN * <span className="text-muted-foreground text-xs">(6 digits)</span></Label>
+        <Label>PIN * <span className="text-muted-foreground text-xs">(4 digits)</span></Label>
         <div className="relative">
           <Input
             type={showPin ? "text" : "password"}
-            placeholder="e.g. 123456"
+            placeholder="e.g. 1234"
             value={form.pin}
-            onChange={e => setForm(f => ({ ...f, pin: e.target.value.replace(/\D/g, "").slice(0, 6) }))}
+            onChange={e => setForm(f => ({ ...f, pin: e.target.value.replace(/\D/g, "").slice(0, 4) }))}
             disabled={saving}
-            maxLength={6}
+            maxLength={4}
             className="h-12 rounded-xl pr-10"
           />
           <button
