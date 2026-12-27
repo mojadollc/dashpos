@@ -13,20 +13,28 @@ export async function POST(req: NextRequest) {
 
     // If logging in with store ID, check storeUser directly first
     if (isStoreId) {
-      // Try exact branch match first
+      // Try exact match first (owner row has externalId = identifier)
       let owner = await prisma.storeUser.findFirst({
         where: { externalId: identifier, role: "owner", pin: pin.trim(), isActive: true },
       })
-      // Fallback: owner may be registered under mainExternalId (HQ) but logging into a branch
+      // Fallback: branch store — owner row lives under HQ externalId
+      // Also handles case where owner row has wrong/blank externalId but correct mainExternalId
       if (!owner) {
         const branch = await prisma.storeBranch.findFirst({
           where: { branchExternalId: identifier },
           select: { mainExternalId: true },
         })
-        if (branch) {
+        if (branch?.mainExternalId) {
+          // Try by mainExternalId first (newer rows)
           owner = await prisma.storeUser.findFirst({
             where: { mainExternalId: branch.mainExternalId, role: "owner", pin: pin.trim(), isActive: true },
           })
+          // Also try by externalId = HQ id (older rows where mainExternalId may be blank)
+          if (!owner) {
+            owner = await prisma.storeUser.findFirst({
+              where: { externalId: branch.mainExternalId, role: "owner", pin: pin.trim(), isActive: true },
+            })
+          }
         }
       }
       if (owner) {
@@ -34,11 +42,14 @@ export async function POST(req: NextRequest) {
           where: { externalId: identifier },
           orderBy: { createdAt: "desc" },
         })
+        const mainStoreId = owner.mainExternalId || owner.externalId
         const token = await createSession(owner.id, deviceInfo, ip)
         prisma.cashierShift.create({
-          data: { userId: owner.id, userName: owner.name, storeId: identifier, mainStoreId: owner.mainExternalId || identifier, deviceInfo: deviceInfo ?? null, ipAddress: ip ?? null },
+          data: { userId: owner.id, userName: owner.name, storeId: identifier, mainStoreId, deviceInfo: deviceInfo ?? null, ipAddress: ip ?? null },
         }).catch(() => {})
-        return NextResponse.json({ token, user: { ...owner, updatedAt: owner.updatedAt.toISOString() }, subscription: sub ? { ...sub, endDate: sub.endDate?.toISOString() ?? null, startDate: sub.startDate?.toISOString() ?? null, createdAt: sub.createdAt?.toISOString() ?? null, updatedAt: sub.updatedAt?.toISOString() ?? null } : null })
+        // Return owner with externalId = the store they logged into (not HQ)
+        const userOut = { ...owner, externalId: identifier, mainExternalId: mainStoreId, updatedAt: owner.updatedAt.toISOString() }
+        return NextResponse.json({ token, user: userOut, subscription: sub ? { ...sub, endDate: sub.endDate?.toISOString() ?? null, startDate: sub.startDate?.toISOString() ?? null, createdAt: sub.createdAt?.toISOString() ?? null, updatedAt: sub.updatedAt?.toISOString() ?? null } : null })
       }
     }
 
