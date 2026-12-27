@@ -126,7 +126,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   const loadingUI = (
     <div className="min-h-screen flex flex-col items-center justify-center gap-3">
-      <img src="/icon-192.png" alt="Payroo" className="h-16 w-16 animate-pulse" />
+      <img src="/admin-logo.webp" alt="Payroo" className="h-16 w-16 animate-pulse" />
       <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
     </div>
   )

@@ -84,13 +84,9 @@ export default function LoginPage() {
       const subRes = await fetch(`/api/subscription?externalId=${storeId}`)
       const subJson = await subRes.json()
       if (subJson.data) setSession(buildSession(storeId, subJson.data))
-      else {
-        localStorage.setItem("pos_ext_id", storeId)
-        localStorage.setItem("pos_main_ext_id", mainStoreId)
-      }
+      else setSession(buildSession(storeId, { externalId: storeId, storeName: user.name ?? "", tier: "basic", status: "active", features: {} }))
     } catch {
-      localStorage.setItem("pos_ext_id", storeId)
-      localStorage.setItem("pos_main_ext_id", mainStoreId)
+      setSession(buildSession(storeId, { externalId: storeId, storeName: user.name ?? "", tier: "basic", status: "active", features: {} }))
     }
     login(user, token)
     window.location.href = "/pos"

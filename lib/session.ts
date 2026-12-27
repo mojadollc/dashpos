@@ -15,17 +15,24 @@ export async function createSession(
   return session.token
 }
 
-// Sliding window — extend session TTL on each verify so active users never get kicked
+// Sliding window — only extend TTL if last seen > 24h ago to reduce DB writes
 export async function touchSession(token: string): Promise<void> {
-  const expiresAt = new Date()
-  expiresAt.setDate(expiresAt.getDate() + SESSION_TTL_DAYS)
   try {
+    const session = await prisma.userSession.findUnique({
+      where: { token },
+      select: { lastSeenAt: true },
+    })
+    if (!session) return
+    const hoursSince = (Date.now() - session.lastSeenAt.getTime()) / 3_600_000
+    if (hoursSince < 24) return // skip write — recently touched
+    const expiresAt = new Date()
+    expiresAt.setDate(expiresAt.getDate() + SESSION_TTL_DAYS)
     await prisma.userSession.update({
       where: { token },
       data: { lastSeenAt: new Date(), expiresAt },
     })
   } catch {
-    // Session row missing — ignore, getSessionUser will return null and handle it
+    // Session row missing — ignore
   }
 }
 
