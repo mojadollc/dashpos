@@ -9,29 +9,40 @@ export async function POST(req: NextRequest) {
 
     const cleanEmail = email.toLowerCase().trim()
 
-    // Find the main subscription for this email
-    const sub = await prisma.customerSubscription.findFirst({
+    // Find ALL subscriptions for this email, prefer the one that is the HQ
+    // (parentExternalId is null = it's a main store, not a branch)
+    const subs = await prisma.customerSubscription.findMany({
       where: { ownerEmail: cleanEmail },
-      orderBy: { createdAt: "desc" },
+      orderBy: { createdAt: "asc" },
     })
-    if (!sub) return NextResponse.json({ error: "No account found with that email." }, { status: 404 })
+    if (!subs.length) return NextResponse.json({ error: "No account found with that email." }, { status: 404 })
 
-    // The main store externalId is the HQ — use it as mainExternalId
+    // Pick the HQ: prefer one with no parentExternalId, otherwise take the oldest
+    const sub = subs.find(s => !s.parentExternalId) ?? subs[0]
     const mainStoreId = sub.externalId
 
     const tempPin = String(Math.floor(1000 + Math.random() * 9000))
 
     // Update PIN for ALL owner rows across ALL branches under this HQ
-    // StoreUser.mainExternalId links all branch owners back to the HQ store
-    const updated = await prisma.storeUser.updateMany({
-      where: { mainExternalId: mainStoreId, role: "owner" },
-      data: { pin: tempPin },
-    })
-
-    const updatedFallback = await prisma.storeUser.updateMany({
-      where: { externalId: mainStoreId, role: "owner", mainExternalId: "" },
-      data: { pin: tempPin },
-    })
+    // Try mainExternalId first, fall back to externalId for older Prisma clients
+    let updated = { count: 0 }
+    let updatedFallback = { count: 0 }
+    try {
+      updated = await prisma.storeUser.updateMany({
+        where: { mainExternalId: mainStoreId, role: "owner" },
+        data: { pin: tempPin },
+      })
+      updatedFallback = await prisma.storeUser.updateMany({
+        where: { externalId: mainStoreId, role: "owner", mainExternalId: "" },
+        data: { pin: tempPin },
+      })
+    } catch {
+      // mainExternalId not in Prisma client yet — fall back to externalId only
+      updated = await prisma.storeUser.updateMany({
+        where: { externalId: mainStoreId, role: "owner" },
+        data: { pin: tempPin },
+      })
+    }
 
     const totalUpdated = updated.count + updatedFallback.count
     console.log(`[reset-pin] mainStoreId=${mainStoreId} email=${cleanEmail} updated=${totalUpdated} rows tempPin=${tempPin}`)
@@ -41,14 +52,26 @@ export async function POST(req: NextRequest) {
     }
 
     // Revoke ALL sessions for ALL owners across all branches
-    const owners = await prisma.storeUser.findMany({
-      where: { mainExternalId: mainStoreId, role: "owner" },
-      select: { id: true },
-    })
-    if (owners.length > 0) {
-      await prisma.userSession.deleteMany({
-        where: { userId: { in: owners.map(o => o.id) } },
-      }).catch(() => {})
+    try {
+      const owners = await prisma.storeUser.findMany({
+        where: { mainExternalId: mainStoreId, role: "owner" },
+        select: { id: true },
+      })
+      if (owners.length > 0) {
+        await prisma.userSession.deleteMany({
+          where: { userId: { in: owners.map(o => o.id) } },
+        }).catch(() => {})
+      }
+    } catch {
+      const owners = await prisma.storeUser.findMany({
+        where: { externalId: mainStoreId, role: "owner" },
+        select: { id: true },
+      })
+      if (owners.length > 0) {
+        await prisma.userSession.deleteMany({
+          where: { userId: { in: owners.map(o => o.id) } },
+        }).catch(() => {})
+      }
     }
 
     // Collect all branch store IDs for this owner to include in the email
