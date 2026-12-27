@@ -13,9 +13,22 @@ export async function POST(req: NextRequest) {
 
     // If logging in with store ID, check storeUser directly first
     if (isStoreId) {
-      const owner = await prisma.storeUser.findFirst({
+      // Try exact branch match first
+      let owner = await prisma.storeUser.findFirst({
         where: { externalId: identifier, role: "owner", pin: pin.trim(), isActive: true },
       })
+      // Fallback: owner may be registered under mainExternalId (HQ) but logging into a branch
+      if (!owner) {
+        const branch = await prisma.storeBranch.findFirst({
+          where: { branchExternalId: identifier },
+          select: { mainExternalId: true },
+        })
+        if (branch) {
+          owner = await prisma.storeUser.findFirst({
+            where: { mainExternalId: branch.mainExternalId, role: "owner", pin: pin.trim(), isActive: true },
+          })
+        }
+      }
       if (owner) {
         const sub = await prisma.customerSubscription.findFirst({
           where: { externalId: identifier },

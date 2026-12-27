@@ -7,39 +7,64 @@ export async function POST(req: NextRequest) {
     const { email } = await req.json()
     if (!email) return NextResponse.json({ error: "Email is required" }, { status: 400 })
 
-    // Find the subscription + owner user for this email
+    const cleanEmail = email.toLowerCase().trim()
+
+    // Find the main subscription for this email
     const sub = await prisma.customerSubscription.findFirst({
-      where: { ownerEmail: email.toLowerCase().trim() },
+      where: { ownerEmail: cleanEmail },
       orderBy: { createdAt: "desc" },
     })
     if (!sub) return NextResponse.json({ error: "No account found with that email." }, { status: 404 })
 
-    const tempPin = String(Math.floor(1000 + Math.random() * 9000)) // 4-digit temp PIN
+    // The main store externalId is the HQ — use it as mainExternalId
+    const mainStoreId = sub.externalId
 
-    // Update the StoreUser PIN for all owner users under this store
+    const tempPin = String(Math.floor(1000 + Math.random() * 9000))
+
+    // Update PIN for ALL owner rows across ALL branches under this HQ
+    // StoreUser.mainExternalId links all branch owners back to the HQ store
     const updated = await prisma.storeUser.updateMany({
-      where: { externalId: sub.externalId, role: "owner" },
+      where: { mainExternalId: mainStoreId, role: "owner" },
       data: { pin: tempPin, updatedAt: new Date() },
     })
-    console.log(`[reset-pin] storeId=${sub.externalId} email=${email} updated=${updated.count} rows tempPin=${tempPin}`)
 
-    if (updated.count === 0) {
+    // Also update any owner rows where externalId = mainStoreId (covers cases
+    // where mainExternalId was not set correctly on older records)
+    const updatedFallback = await prisma.storeUser.updateMany({
+      where: { externalId: mainStoreId, role: "owner", mainExternalId: "" },
+      data: { pin: tempPin, updatedAt: new Date() },
+    })
+
+    const totalUpdated = updated.count + updatedFallback.count
+    console.log(`[reset-pin] mainStoreId=${mainStoreId} email=${cleanEmail} updated=${totalUpdated} rows tempPin=${tempPin}`)
+
+    if (totalUpdated === 0) {
       return NextResponse.json({ error: "No owner account found for this store. Contact support." }, { status: 404 })
     }
 
-    // Revoke all sessions so every logged-in device is forced to re-login with the new PIN.
-    // We delete them here intentionally — the client will get valid:false on next verify
-    // and redirect to /login with a clean state (not a loop) because the login page
-    // is always accessible and the new PIN is already in the email.
+    // Revoke ALL sessions for ALL owners across all branches
     const owners = await prisma.storeUser.findMany({
-      where: { externalId: sub.externalId, role: "owner" },
+      where: { mainExternalId: mainStoreId, role: "owner" },
       select: { id: true },
     })
     if (owners.length > 0) {
       await prisma.userSession.deleteMany({
         where: { userId: { in: owners.map(o => o.id) } },
-      }).catch(() => {}) // non-fatal if user_sessions table has issues
+      }).catch(() => {})
     }
+
+    // Collect all branch store IDs for this owner to include in the email
+    const branches = await prisma.storeBranch.findMany({
+      where: { mainExternalId: mainStoreId, isActive: true },
+      select: { branchExternalId: true, branchName: true },
+    })
+    const allStoreIds = [
+      { id: mainStoreId, name: "Main Store" },
+      ...branches.map(b => ({ id: b.branchExternalId, name: b.branchName })),
+    ]
+    const storeListHtml = allStoreIds.map(s =>
+      `<li><strong>${s.id}</strong> — ${s.name}</li>`
+    ).join("")
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://payroo.xyz"
 
@@ -66,16 +91,20 @@ export async function POST(req: NextRequest) {
               <p>You requested to reset your owner PIN. Here is your <strong>new temporary PIN</strong>:</p>
               <div class="pin-box">
                 <div class="pin">${tempPin}</div>
-                <p style="margin:10px 0 0;color:#6b7280;font-size:14px">Use this to log in now</p>
+                <p style="margin:10px 0 0;color:#6b7280;font-size:14px">This PIN works on ALL your stores &amp; branches</p>
               </div>
-              <div class="warning"><strong>⚠️ Important:</strong> After logging in, go to <strong>User Management</strong> to set a new permanent PIN.</div>
+              <div style="background:#eff6ff;border-left:4px solid #3b82f6;padding:12px;margin:20px 0;border-radius:4px">
+                <strong>🏪 Your Store IDs</strong> — use any of these to login:<br/>
+                <ul style="margin:8px 0 0;padding-left:20px">${storeListHtml}</ul>
+              </div>
+              <div class="warning"><strong>⚠️ Important:</strong> After logging in, go to <strong>User Management</strong> to set a new permanent PIN. The same PIN works across all your branches.</div>
               <ol>
-                <li>Go to <a href="${appUrl}/dashboard">Owner Login</a></li>
-                <li>Enter your email: <strong>${email}</strong></li>
+                <li>Go to <a href="${appUrl}/login">Owner Login</a></li>
+                <li>Enter your Store ID or email: <strong>${cleanEmail}</strong></li>
                 <li>Enter the PIN above</li>
                 <li>Change your PIN in User Management</li>
               </ol>
-              <div style="text-align:center;margin-top:30px"><a href="${appUrl}/dashboard" class="button">Login Now →</a></div>
+              <div style="text-align:center;margin-top:30px"><a href="${appUrl}/login" class="button">Login Now →</a></div>
             </div>
           </div>
         </body>
@@ -93,7 +122,7 @@ export async function POST(req: NextRequest) {
       await transporter.sendMail({
         from: `"Payroo POS" <${smtpUser}>`,
         to: email,
-        subject: `🔐 Your New PIN - Payroo POS (Store ID: ${sub.externalId})`,
+        subject: `🔐 Your New PIN - Payroo POS`,
         html: emailHtml,
       })
     } else {

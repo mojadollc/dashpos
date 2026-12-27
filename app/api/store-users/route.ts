@@ -72,7 +72,16 @@ export async function PATCH(req: NextRequest) {
 
     const item = await prisma.storeUser.update({ where: { id }, data })
 
-    // If PIN changed, invalidate all sessions for this user so they must re-login
+    // If PIN changed, sync the new PIN to ALL owner rows across all branches
+    // so the owner can login with any store ID using the same PIN
+    if (pin !== undefined && item.role === "owner" && item.mainExternalId) {
+      await prisma.storeUser.updateMany({
+        where: { mainExternalId: item.mainExternalId, role: "owner", id: { not: id } },
+        data: { pin: String(pin).trim(), updatedAt: new Date() },
+      }).catch(() => {})
+    }
+
+    // Invalidate all sessions for this user so they must re-login
     if (pin !== undefined) {
       await prisma.userSession.deleteMany({ where: { userId: id } }).catch(() => {})
     }
