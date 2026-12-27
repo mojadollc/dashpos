@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Download, X, Smartphone } from "lucide-react"
+import { Download, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useAppLogo } from "@/hooks/use-app-logo"
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -15,6 +16,7 @@ export function PWAInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [showPrompt, setShowPrompt] = useState(false)
   const [isInstalled, setIsInstalled] = useState(false)
+  const appLogo = useAppLogo()
 
   useEffect(() => {
     if (window.matchMedia("(display-mode: standalone)").matches) {
@@ -67,8 +69,8 @@ export function PWAInstallPrompt() {
     <div className="fixed bottom-20 md:bottom-4 left-3 right-3 md:left-auto md:right-4 md:max-w-sm z-40">
       <div className="bg-card border-2 border-primary rounded-2xl shadow-2xl p-4">
         <div className="flex items-start gap-3">
-          <div className="flex-shrink-0 h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center">
-            <Smartphone className="h-6 w-6 text-primary" />
+          <div className="flex-shrink-0 h-12 w-12 rounded-xl overflow-hidden bg-primary/10 flex items-center justify-center">
+            <img src={appLogo} alt="Payroo POS" className="h-10 w-10 rounded-lg object-contain" />
           </div>
           <div className="flex-1 min-w-0">
             <p className="font-semibold text-sm">Install Payroo POS</p>
