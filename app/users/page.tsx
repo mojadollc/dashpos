@@ -94,10 +94,13 @@ function UsersPageContent() {
 
   const load = async () => {
     const externalId = localStorage.getItem("pos_ext_id") ?? ""
+    const mainExternalId = localStorage.getItem("pos_main_ext_id") ?? externalId
     if (!externalId) return
     setLoading(true)
     try {
-      const res = await fetch(`/api/store-users?externalId=${externalId}`)
+      // Always load users from the entire HQ group (mainExternalId)
+      // so owner sees all users across all branches in one place
+      const res = await fetch(`/api/store-users?mainExternalId=${mainExternalId}`)
       const { data } = await res.json()
       setUsers(data ?? [])
     } catch {
@@ -179,8 +182,15 @@ function UsersPageContent() {
       
       if (editing?.id) {
         await fetch("/api/store-users", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: editing.id, ...payload }) })
-        // If the user just changed their own PIN, force re-login with the new PIN
-        if (editing.id === currentUser?.id) {
+        // If the user just changed their own PIN (any of their owner rows), force re-login
+        if (editing.role === "owner" && payload.pin) {
+          toast({ title: "PIN changed", description: "Please log in again with your new PIN." })
+          setDialogOpen(false)
+          logout()
+          router.push("/login")
+          return
+        }
+        if (editing.id === currentUser?.id && payload.pin) {
           toast({ title: "PIN changed", description: "Please log in again with your new PIN." })
           setDialogOpen(false)
           logout()
@@ -189,8 +199,10 @@ function UsersPageContent() {
         }
         toast({ title: "User updated" })
       } else {
-        await fetch("/api/store-users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, externalId: localStorage.getItem("pos_ext_id") ?? "" }) })
-        toast({ title: "User created", description: `${form.name} can now log in as ${form.role}` })
+        const mainExternalId = localStorage.getItem("pos_main_ext_id") ?? localStorage.getItem("pos_ext_id") ?? ""
+        // Always create users under the main store so they work across all branches
+        await fetch("/api/store-users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, externalId: mainExternalId, mainExternalId }) })
+        toast({ title: "User created", description: `${form.name} can now log in as ${form.role} on all branches` })
       }
       setDialogOpen(false)
       load()
@@ -364,7 +376,7 @@ function UsersPageContent() {
                         </Button>
                       </>
                     )}
-                    {u.role === "owner" && can("owner") && isCurrentUser && (
+                    {u.role === "owner" && can("owner") && (
                       <Button variant="outline" size="sm" className="ml-auto" onClick={() => openEdit(u)}>
                         <Key className="h-4 w-4 mr-1.5" />
                         Change PIN
@@ -506,7 +518,7 @@ function UsersPageContent() {
                           </Button>
                         </>
                       )}
-                      {u.role === "owner" && can("owner") && isCurrentUser && (
+                      {u.role === "owner" && can("owner") && (
                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(u)} title="Edit your PIN">
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>

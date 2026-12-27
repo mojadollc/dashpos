@@ -23,58 +23,7 @@ export async function POST(req: NextRequest) {
 
     const tempPin = String(Math.floor(1000 + Math.random() * 9000))
 
-    // Update PIN for ALL owner rows across ALL branches under this HQ
-    // Try mainExternalId first, fall back to externalId for older Prisma clients
-    let updated = { count: 0 }
-    let updatedFallback = { count: 0 }
-    try {
-      updated = await prisma.storeUser.updateMany({
-        where: { mainExternalId: mainStoreId, role: "owner" },
-        data: { pin: tempPin },
-      })
-      updatedFallback = await prisma.storeUser.updateMany({
-        where: { externalId: mainStoreId, role: "owner", mainExternalId: "" },
-        data: { pin: tempPin },
-      })
-    } catch {
-      // mainExternalId not in Prisma client yet — fall back to externalId only
-      updated = await prisma.storeUser.updateMany({
-        where: { externalId: mainStoreId, role: "owner" },
-        data: { pin: tempPin },
-      })
-    }
-
-    const totalUpdated = updated.count + updatedFallback.count
-    console.log(`[reset-pin] mainStoreId=${mainStoreId} email=${cleanEmail} updated=${totalUpdated} rows tempPin=${tempPin}`)
-
-    if (totalUpdated === 0) {
-      return NextResponse.json({ error: "No owner account found for this store. Contact support." }, { status: 404 })
-    }
-
-    // Revoke ALL sessions for ALL owners across all branches
-    try {
-      const owners = await prisma.storeUser.findMany({
-        where: { mainExternalId: mainStoreId, role: "owner" },
-        select: { id: true },
-      })
-      if (owners.length > 0) {
-        await prisma.userSession.deleteMany({
-          where: { userId: { in: owners.map(o => o.id) } },
-        }).catch(() => {})
-      }
-    } catch {
-      const owners = await prisma.storeUser.findMany({
-        where: { externalId: mainStoreId, role: "owner" },
-        select: { id: true },
-      })
-      if (owners.length > 0) {
-        await prisma.userSession.deleteMany({
-          where: { userId: { in: owners.map(o => o.id) } },
-        }).catch(() => {})
-      }
-    }
-
-    // Collect all branch store IDs for this owner to include in the email
+    // Get all branch externalIds under this owner (main + all branches)
     const branches = await prisma.storeBranch.findMany({
       where: { mainExternalId: mainStoreId, isActive: true },
       select: { branchExternalId: true, branchName: true },
@@ -83,6 +32,40 @@ export async function POST(req: NextRequest) {
       { id: mainStoreId, name: "Main Store" },
       ...branches.map(b => ({ id: b.branchExternalId, name: b.branchName })),
     ]
+    const allExternalIds = allStoreIds.map(s => s.id)
+
+    // Update PIN for ALL owner rows across ALL stores by externalId directly
+    // This works even if mainExternalId is blank/missing on old records
+    const updated = await prisma.storeUser.updateMany({
+      where: { externalId: { in: allExternalIds }, role: "owner" },
+      data: { pin: tempPin },
+    })
+
+    // Also try mainExternalId for completeness on newer records
+    await prisma.storeUser.updateMany({
+      where: { mainExternalId: mainStoreId, role: "owner" },
+      data: { pin: tempPin },
+    }).catch(() => {})
+
+    const totalUpdated = updated.count
+    console.log(`[reset-pin] mainStoreId=${mainStoreId} stores=${allExternalIds.join(',')} email=${cleanEmail} updated=${totalUpdated} rows tempPin=${tempPin}`)
+
+    if (totalUpdated === 0) {
+      return NextResponse.json({ error: "No owner account found for this store. Contact support." }, { status: 404 })
+    }
+
+    // Revoke ALL sessions for ALL owners across all stores
+    const owners = await prisma.storeUser.findMany({
+      where: { externalId: { in: allExternalIds }, role: "owner" },
+      select: { id: true },
+    })
+    if (owners.length > 0) {
+      await prisma.userSession.deleteMany({
+        where: { userId: { in: owners.map(o => o.id) } },
+      }).catch(() => {})
+    }
+
+    // Collect all branch store IDs for this owner to include in the email
     const storeListHtml = allStoreIds.map(s =>
       `<li><strong>${s.id}</strong> — ${s.name}</li>`
     ).join("")

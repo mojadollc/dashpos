@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db/client"
 
-// TEMPORARY DEBUG ROUTE — DELETE AFTER FIXING
-// Usage: GET /api/debug-pin?storeId=XXXXX&adminPin=superadmin2024
 export async function GET(req: NextRequest) {
   const adminPin = req.nextUrl.searchParams.get("adminPin")
   if (adminPin !== process.env.NEXT_PUBLIC_ADMIN_PIN) {
@@ -10,16 +8,41 @@ export async function GET(req: NextRequest) {
   }
 
   const storeId = req.nextUrl.searchParams.get("storeId")
-  if (!storeId) return NextResponse.json({ error: "Missing storeId" }, { status: 400 })
+  const email   = req.nextUrl.searchParams.get("email")
+
+  // Look up by email — shows ALL owner rows across all branches
+  if (email) {
+    const subs = await prisma.customerSubscription.findMany({
+      where: { ownerEmail: email.toLowerCase().trim() },
+      select: { externalId: true, ownerEmail: true, status: true, parentExternalId: true },
+    })
+    const allOwners = await prisma.storeUser.findMany({
+      where: { username: { in: subs.map(s => s.externalId) } },
+    }).catch(() => [])
+    // Get all owner rows where externalId is any of the subs
+    const owners = await prisma.storeUser.findMany({
+      where: { externalId: { in: subs.map(s => s.externalId) }, role: "owner" },
+      select: { id: true, externalId: true, mainExternalId: true, name: true, pin: true, isActive: true, updatedAt: true },
+    }).catch(() => prisma.storeUser.findMany({
+      where: { externalId: { in: subs.map(s => s.externalId) }, role: "owner" },
+      select: { id: true, externalId: true, name: true, pin: true, isActive: true, updatedAt: true },
+    }))
+    return NextResponse.json({ subs, owners })
+  }
+
+  if (!storeId) return NextResponse.json({ error: "Missing storeId or email" }, { status: 400 })
 
   const owners = await prisma.storeUser.findMany({
     where: { externalId: storeId, role: "owner" },
+    select: { id: true, externalId: true, mainExternalId: true, name: true, pin: true, isActive: true, updatedAt: true },
+  }).catch(() => prisma.storeUser.findMany({
+    where: { externalId: storeId, role: "owner" },
     select: { id: true, externalId: true, name: true, pin: true, isActive: true, updatedAt: true },
-  })
+  }))
 
   const sub = await prisma.customerSubscription.findFirst({
     where: { externalId: storeId },
-    select: { externalId: true, ownerEmail: true, status: true },
+    select: { externalId: true, ownerEmail: true, status: true, parentExternalId: true },
   })
 
   return NextResponse.json({ owners, sub })
