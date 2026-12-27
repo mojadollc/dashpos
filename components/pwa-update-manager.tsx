@@ -11,31 +11,46 @@ export function PWAUpdateManager() {
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return
 
-    // Clear any stale reload guard from a previous session
     sessionStorage.removeItem("sw_reloading")
 
     navigator.serviceWorker.getRegistration().then(reg => {
       if (!reg) return
 
-      const onNewWorkerReady = (worker: ServiceWorker) => {
+      const autoUpdate = (worker: ServiceWorker) => {
         worker.addEventListener("statechange", () => {
-          // Only show banner when new SW is waiting AND there is an active controller
-          // (i.e. this is an update, not a first install)
+          if (worker.state === "activated" && navigator.serviceWorker.controller) {
+            // New SW activated — reload silently to pick up new assets
+            if (!sessionStorage.getItem("sw_reloading")) {
+              sessionStorage.setItem("sw_reloading", "1")
+              window.location.reload()
+            }
+          }
           if (worker.state === "installed" && navigator.serviceWorker.controller) {
             setUpdateAvailable(true)
           }
         })
       }
 
-      // New SW found during this session
       reg.addEventListener("updatefound", () => {
-        if (reg.installing) onNewWorkerReady(reg.installing)
+        if (reg.installing) autoUpdate(reg.installing)
       })
 
-      // SW was already waiting before this page loaded
+      // SW was already waiting before this page loaded — activate it now
       if (reg.waiting && navigator.serviceWorker.controller) {
-        setUpdateAvailable(true)
+        if (!sessionStorage.getItem("sw_reloading")) {
+          reg.waiting.postMessage({ type: "SKIP_WAITING" })
+        } else {
+          setUpdateAvailable(true)
+        }
       }
+
+      // Listen for controllerchange (triggered by clients.claim) and reload once
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (!sessionStorage.getItem("sw_reloading")) {
+          sessionStorage.setItem("sw_reloading", "1")
+          window.location.reload()
+        }
+      })
     }).catch(() => {})
   }, [])
 

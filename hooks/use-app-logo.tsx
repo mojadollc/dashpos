@@ -7,7 +7,7 @@ const CACHE_TTL = 10 * 60 * 1000 // 10 minutes
 
 export function useAppLogo(): string {
   const [logoUrl, setLogoUrl] = useState<string>(() => {
-    if (typeof window === "undefined") return "/logo.svg"
+    if (typeof window === "undefined") return "/admin-logo.webp"
     try {
       const raw = localStorage.getItem(CACHE_KEY)
       if (raw) {
@@ -15,7 +15,7 @@ export function useAppLogo(): string {
         if (url && Date.now() - at < CACHE_TTL) return url
       }
     } catch {}
-    return "/logo.svg"
+    return "/admin-logo.webp"
   })
 
   useEffect(() => {

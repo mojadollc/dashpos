@@ -1,34 +1,28 @@
 // ── Payroo POS Service Worker ──────────────────────────────────────────────────
 // Strategy: never cache HTML, stale-while-revalidate for JS/CSS, cache-first for images.
 
-const APP_VERSION = "20260828T070257"
+const APP_VERSION = "20261116T070000"
 const CACHE_NAME = "payroo-v" + APP_VERSION
 
 const PRECACHE = [
-  "/icon-192.png",
-  "/icon-512.png",
-  "/logo.svg",
+  "/admin-logo.webp",
 ]
 
-// ── Install: precache icons only — do NOT skipWaiting automatically ───────────
-// Calling skipWaiting() here causes an immediate controllerchange on every deploy
-// which triggers a reload loop in PWA/TWA. We only skip waiting when the user
-// explicitly taps "Update Now" (SKIP_WAITING message from PWAUpdateManager).
+// ── Install: precache new logo, then skipWaiting to activate immediately ──────
 self.addEventListener("install", (e) => {
   e.waitUntil(
-    caches.open(CACHE_NAME).then(c => c.addAll(PRECACHE))
+    caches.open(CACHE_NAME).then(c => c.addAll(PRECACHE)).then(() => self.skipWaiting())
   )
 })
 
-// ── Activate: delete old caches only — do NOT claim clients ──────────────────
-// clients.claim() causes controllerchange which triggers reload loops in TWA/PWA.
-// The new SW will naturally control pages on next navigation.
+// ── Activate: delete old caches and claim all clients immediately ─────────────
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
       .then(keys => Promise.all(
         keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
       ))
+      .then(() => self.clients.claim())
   )
 })
 

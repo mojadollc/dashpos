@@ -17,9 +17,9 @@ export async function GET() {
   const logoUrl = await getLogoUrl()
 
   if (!logoUrl) {
-    return NextResponse.redirect(new URL("/favicon.ico", "https://placeholder"), {
+    return NextResponse.redirect(new URL("/admin-logo.webp", "https://placeholder"), {
       status: 302,
-      headers: { Location: "/favicon.ico" },
+      headers: { Location: "/admin-logo.webp" },
     })
   }
 
@@ -37,6 +37,6 @@ export async function GET() {
       },
     })
   } catch {
-    return NextResponse.redirect("/favicon.ico", { status: 302 })
+    return NextResponse.redirect("/admin-logo.webp", { status: 302 })
   }
 }
