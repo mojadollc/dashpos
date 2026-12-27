@@ -1,31 +1,20 @@
 "use client"
 
-import { useEffect, useState, Suspense } from "react"
+import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { HomeNavbar } from "@/components/home-navbar"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import {
-  Store, Package, TrendingUp, Smartphone, Users, Zap, Heart,
-  Check, ArrowRight, Wifi, Lock, Brain, Globe, Loader2,
-  Barcode, Gift, Sparkles, Rocket, Shield, ChevronRight,
-  CreditCard, BarChart3, Truck
+  Store, Package, TrendingUp, Smartphone, Users, Zap,
+  Heart, Check, ArrowRight, Wifi, Lock, Brain, Globe,
+  Loader2, Gift, Sparkles, Rocket, Shield, ChevronRight,
+  CreditCard, BarChart3, Truck, Star, Clock
 } from "lucide-react"
 import { useAuth } from "@/hooks/use-auth"
 import { useAppLogo } from "@/hooks/use-app-logo"
-import { getStoreId } from "@/lib/store-id"
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt"
 import type { SubscriptionPlan } from "@/lib/firebase/types"
-import dynamic from "next/dynamic"
-
-// three.js is a large dependency — load it only in the browser, after the
-// rest of the landing page is interactive, instead of blocking the initial
-// bundle for every visitor.
-const Hero3DScene = dynamic(
-  () => import("@/components/hero-3d-scene").then(m => m.Hero3DScene),
-  { ssr: false, loading: () => <div className="w-full h-full min-h-[320px] animate-pulse bg-muted/30 rounded-xl" /> }
-)
 
 export default function HomePage() {
   const router = useRouter()
@@ -40,9 +29,7 @@ export default function HomePage() {
 
   useEffect(() => {
     fetch("/api/management/plans")
-      .then(async r => {
-        try { return await r.json() } catch { return { data: [] } }
-      })
+      .then(async r => { try { return await r.json() } catch { return { data: [] } } })
       .then(({ data: p }) => setPlans((p ?? []).filter((pl: any) => pl.isActive)))
       .catch(() => {})
       .finally(() => setPlansLoading(false))
@@ -65,77 +52,93 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#fafafa] overflow-hidden">
+    <div className="min-h-screen bg-[#080808] text-white overflow-x-hidden">
       <PWAInstallPrompt />
       <HomeNavbar />
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          HERO — Split layout: text left, 3D right
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="relative pt-28 pb-20 lg:pt-36 lg:pb-28 px-4 overflow-hidden">
-        <div className="container mx-auto max-w-7xl">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            {/* Left: Text content */}
-            <div className="space-y-7 relative z-10">
-              <div className="inline-flex items-center gap-2 bg-yellow-50 border border-yellow-200 px-4 py-2 rounded-full">
-                <Sparkles className="h-4 w-4 text-yellow-600" />
-                <span className="text-sm font-medium text-yellow-800">#1 POS System for Filipino Stores</span>
-              </div>
+      {/* ── HERO ─────────────────────────────────────────────────────────── */}
+      <section className="relative min-h-screen flex items-center pt-20 pb-24 px-6 overflow-hidden">
+        {/* Background */}
+        <div className="absolute inset-0 -z-10">
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_-10%,rgba(251,191,36,0.12),transparent)]" />
+          <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:72px_72px]" />
+          <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-amber-500/5 rounded-full blur-[120px]" />
+        </div>
 
-              <h1 className="text-5xl sm:text-6xl md:text-7xl font-black tracking-tight leading-[0.95]">
-                <span className="bg-gradient-to-r from-yellow-500 via-amber-500 to-orange-500 bg-clip-text text-transparent">
-                  Sell Smarter.
-                </span>
-                <br />
-                <span className="text-slate-900">Grow Faster.</span>
-              </h1>
+        <div className="container mx-auto max-w-6xl w-full">
+          <div className="text-center space-y-8 max-w-4xl mx-auto">
 
-              <p className="text-lg text-slate-600 leading-relaxed max-w-lg">
-                The all-in-one POS built for sari-sari stores, salons, carinderia & Filipino SMEs.
-                No hardware needed — just your phone.
-              </p>
-
-              <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                <Link href="/subscription">
-                  <Button size="lg" className="gap-2 bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-600 hover:to-amber-600 text-white font-bold shadow-lg shadow-yellow-500/20 text-base px-8 h-13 rounded-xl">
-                    <Rocket className="h-5 w-5" /> Start Free Trial
-                  </Button>
-                </Link>
-                <Link href="/login">
-                  <Button size="lg" variant="outline" className="border-slate-300 text-slate-700 hover:bg-slate-50 text-base px-8 h-13 rounded-xl">
-                    Login <ChevronRight className="h-4 w-4 ml-1" />
-                  </Button>
-                </Link>
-              </div>
-
-              {/* Trust badges */}
-              <div className="flex items-center gap-6 pt-4 flex-wrap">
-                {[
-                  { icon: <Wifi className="h-4 w-4 text-emerald-500" />, text: "Works Offline" },
-                  { icon: <Shield className="h-4 w-4 text-blue-500" />, text: "Secure" },
-                  { icon: <Zap className="h-4 w-4 text-amber-500" />, text: "5-Min Setup" },
-                ].map((item, i) => (
-                  <div key={i} className="flex items-center gap-1.5 text-slate-500">
-                    {item.icon}
-                    <span className="text-sm font-medium">{item.text}</span>
-                  </div>
-                ))}
-              </div>
+            {/* Pill badge */}
+            <div className="inline-flex items-center gap-2.5 px-5 py-2 rounded-full border border-amber-400/20 bg-amber-400/5 backdrop-blur-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+              <span className="text-sm font-medium text-amber-300/90">#1 POS System for Filipino Stores</span>
             </div>
 
-            {/* Right: 3D Scene */}
-            <div className="relative h-[500px] lg:h-[600px]">
-              <Hero3DScene />
+            {/* Headline */}
+            <h1 className="text-6xl sm:text-7xl md:text-8xl font-black tracking-tight leading-[0.9]">
+              <span className="text-white">Run your store</span>
+              <br />
+              <span className="bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 bg-clip-text text-transparent">
+                like a pro.
+              </span>
+            </h1>
+
+            <p className="text-lg md:text-xl text-white/40 leading-relaxed max-w-2xl mx-auto">
+              The all-in-one POS built for sari-sari stores, salons, carinderia & Filipino SMEs.
+              No hardware needed — just your phone.
+            </p>
+
+            {/* CTAs */}
+            <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+              <Link href="/subscription">
+                <Button size="lg" className="gap-2 bg-amber-400 hover:bg-amber-300 text-black font-bold text-base px-8 h-13 rounded-xl shadow-[0_0_40px_rgba(251,191,36,0.25)] hover:shadow-[0_0_60px_rgba(251,191,36,0.4)] transition-all">
+                  <Rocket className="h-4 w-4" /> Start Free Trial
+                </Button>
+              </Link>
+              <Link href="/login">
+                <Button size="lg" variant="outline" className="border-white/10 bg-white/5 hover:bg-white/10 text-white/80 hover:text-white text-base px-8 h-13 rounded-xl backdrop-blur-sm">
+                  Login <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
+              </Link>
             </div>
+
+            {/* Trust row */}
+            <div className="flex items-center justify-center gap-8 pt-4 flex-wrap">
+              {[
+                { icon: <Wifi className="h-3.5 w-3.5" />, text: "Works Offline" },
+                { icon: <Shield className="h-3.5 w-3.5" />, text: "Secure & Private" },
+                { icon: <Zap className="h-3.5 w-3.5" />, text: "5-Min Setup" },
+                { icon: <Clock className="h-3.5 w-3.5" />, text: "24/7 Support" },
+              ].map((item, i) => (
+                <div key={i} className="flex items-center gap-2 text-white/30 text-sm">
+                  {item.icon}
+                  <span>{item.text}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Feature preview cards */}
+          <div className="grid grid-cols-3 gap-4 mt-20 max-w-3xl mx-auto">
+            {[
+              { icon: <Store className="h-5 w-5" />, label: "Lightning POS", color: "amber" },
+              { icon: <BarChart3 className="h-5 w-5" />, label: "Sales Analytics", color: "blue" },
+              { icon: <CreditCard className="h-5 w-5" />, label: "GCash & Maya", color: "emerald" },
+            ].map((c, i) => (
+              <div key={i} className="group relative rounded-2xl border border-white/5 bg-white/[0.03] p-5 hover:border-white/10 hover:bg-white/[0.05] transition-all text-center">
+                <div className="flex justify-center mb-3 text-white/40 group-hover:text-white/70 transition-colors">
+                  {c.icon}
+                </div>
+                <p className="text-xs font-medium text-white/30 group-hover:text-white/60 transition-colors">{c.label}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          SOCIAL PROOF — Metrics strip
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="py-16 px-4 border-b border-slate-100">
-        <div className="container mx-auto max-w-5xl">
+      {/* ── STATS ────────────────────────────────────────────────────────── */}
+      <section className="py-20 px-6 border-y border-white/5">
+        <div className="container mx-auto max-w-4xl">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {[
               { value: "105+", label: "Active Stores" },
@@ -144,48 +147,46 @@ export default function HomePage() {
               { value: "24/7", label: "Support" },
             ].map((stat, i) => (
               <div key={i} className="text-center">
-                <div className="text-3xl md:text-4xl font-black text-slate-900">{stat.value}</div>
-                <div className="text-sm text-slate-500 mt-1">{stat.label}</div>
+                <div className="text-4xl md:text-5xl font-black text-white mb-2">{stat.value}</div>
+                <div className="text-sm text-white/30 uppercase tracking-widest">{stat.label}</div>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          FEATURES — Clean grid with icons
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="py-24 px-4" id="features">
+      {/* ── FEATURES ─────────────────────────────────────────────────────── */}
+      <section className="py-28 px-6" id="features">
         <div className="container mx-auto max-w-6xl">
           <div className="text-center mb-16 space-y-4">
-            <Badge className="bg-yellow-50 text-yellow-800 border-yellow-200 hover:bg-yellow-50">Features</Badge>
-            <h2 className="text-4xl md:text-5xl font-black tracking-tight text-slate-900">
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-amber-400/70">Features</p>
+            <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white">
               Everything your store needs
             </h2>
-            <p className="text-lg text-slate-500 max-w-xl mx-auto">
+            <p className="text-white/40 max-w-xl mx-auto text-lg">
               From checkout to analytics — one platform to run your entire business.
             </p>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {[
-              { icon: <Store className="h-5 w-5" />, title: "Lightning POS", desc: "Scan barcodes & process sales in seconds", color: "bg-yellow-500" },
-              { icon: <Package className="h-5 w-5" />, title: "Smart Inventory", desc: "Real-time stock tracking with low-stock alerts", color: "bg-blue-500" },
-              { icon: <BarChart3 className="h-5 w-5" />, title: "Sales Analytics", desc: "Profit, trends & insights at a glance", color: "bg-emerald-500" },
-              { icon: <Heart className="h-5 w-5" />, title: "Loyalty Program", desc: "Reward customers with points & QR cards", color: "bg-pink-500" },
-              { icon: <Users className="h-5 w-5" />, title: "Multi-User", desc: "Staff roles & cashier permissions", color: "bg-violet-500" },
-              { icon: <CreditCard className="h-5 w-5" />, title: "E-Wallet", desc: "GCash & Maya cash-in/cash-out", color: "bg-cyan-500" },
-              { icon: <Brain className="h-5 w-5" />, title: "AI Restock", desc: "Smart predictions on what to order next", color: "bg-orange-500" },
-              { icon: <Globe className="h-5 w-5" />, title: "Market Intel", desc: "See what's trending in your area", color: "bg-indigo-500" },
-              { icon: <Truck className="h-5 w-5" />, title: "Delivery Orders", desc: "Accept online orders from customers", color: "bg-teal-500" },
+              { icon: <Store className="h-5 w-5" />, title: "Lightning POS", desc: "Scan barcodes & process sales in seconds", accent: "amber" },
+              { icon: <Package className="h-5 w-5" />, title: "Smart Inventory", desc: "Real-time stock tracking with low-stock alerts", accent: "blue" },
+              { icon: <BarChart3 className="h-5 w-5" />, title: "Sales Analytics", desc: "Profit, trends & insights at a glance", accent: "emerald" },
+              { icon: <Heart className="h-5 w-5" />, title: "Loyalty Program", desc: "Reward customers with points & QR cards", accent: "pink" },
+              { icon: <Users className="h-5 w-5" />, title: "Multi-User", desc: "Staff roles, cashier PINs & shift tracking", accent: "violet" },
+              { icon: <CreditCard className="h-5 w-5" />, title: "E-Wallet", desc: "GCash & Maya cash-in/cash-out", accent: "cyan" },
+              { icon: <Brain className="h-5 w-5" />, title: "AI Restock", desc: "Smart predictions on what to order next", accent: "orange" },
+              { icon: <Globe className="h-5 w-5" />, title: "Market Intel", desc: "See what's trending in your area", accent: "indigo" },
+              { icon: <Truck className="h-5 w-5" />, title: "Delivery Orders", desc: "Accept online orders from customers", accent: "teal" },
             ].map((f, i) => (
-              <div key={i} className="group flex items-start gap-4 p-5 rounded-2xl border border-slate-100 bg-white hover:shadow-lg hover:border-slate-200 transition-all duration-300">
-                <div className={`${f.color} h-10 w-10 rounded-xl flex items-center justify-center text-white shrink-0`}>
+              <div key={i} className="group flex items-start gap-4 p-5 rounded-2xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.05] hover:border-white/10 transition-all duration-300">
+                <div className="h-9 w-9 rounded-xl bg-white/5 flex items-center justify-center text-white/50 group-hover:text-white/80 shrink-0 transition-colors">
                   {f.icon}
                 </div>
                 <div>
-                  <h3 className="font-semibold text-slate-900 mb-0.5">{f.title}</h3>
-                  <p className="text-sm text-slate-500 leading-relaxed">{f.desc}</p>
+                  <h3 className="font-semibold text-white/80 group-hover:text-white mb-0.5 transition-colors">{f.title}</h3>
+                  <p className="text-sm text-white/30 leading-relaxed">{f.desc}</p>
                 </div>
               </div>
             ))}
@@ -193,128 +194,124 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          HOW IT WORKS — 3 steps
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="py-24 px-4 bg-white border-y border-slate-100">
+      {/* ── HOW IT WORKS ─────────────────────────────────────────────────── */}
+      <section className="py-28 px-6 border-y border-white/5 relative overflow-hidden">
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_60%_50%_at_50%_50%,rgba(251,191,36,0.04),transparent)]" />
         <div className="container mx-auto max-w-4xl">
           <div className="text-center mb-16 space-y-4">
-            <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-50">How It Works</Badge>
-            <h2 className="text-4xl md:text-5xl font-black tracking-tight text-slate-900">
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-amber-400/70">How It Works</p>
+            <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white">
               Up and running in minutes
             </h2>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-8">
+          <div className="grid md:grid-cols-3 gap-8 relative">
+            {/* Connector line */}
+            <div className="hidden md:block absolute top-8 left-[calc(16.67%+1rem)] right-[calc(16.67%+1rem)] h-px bg-gradient-to-r from-transparent via-white/10 to-transparent" />
             {[
               { step: "01", title: "Subscribe", desc: "Pick a plan and create your store account in under 2 minutes." },
               { step: "02", title: "Add Products", desc: "Scan barcodes or type them in. Import from CSV if you have many." },
               { step: "03", title: "Start Selling", desc: "Open the POS, scan items, accept payments. That's it." },
             ].map((s, i) => (
-              <div key={i} className="text-center space-y-4">
-                <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-gradient-to-br from-yellow-400 to-amber-500 text-slate-900 font-black text-lg shadow-lg shadow-yellow-500/20">
+              <div key={i} className="text-center space-y-5 relative">
+                <div className="inline-flex items-center justify-center h-16 w-16 rounded-2xl border border-amber-400/20 bg-amber-400/5 text-amber-400 font-black text-xl">
                   {s.step}
                 </div>
-                <h3 className="text-xl font-bold text-slate-900">{s.title}</h3>
-                <p className="text-slate-500 leading-relaxed">{s.desc}</p>
+                <h3 className="text-xl font-bold text-white">{s.title}</h3>
+                <p className="text-white/35 leading-relaxed text-sm">{s.desc}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          PRICING — Minimal professional cards
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="py-24 px-4" id="pricing">
+      {/* ── PRICING ──────────────────────────────────────────────────────── */}
+      <section className="py-28 px-6" id="pricing">
         <div className="container mx-auto max-w-5xl">
-          <div className="text-center mb-14 space-y-4">
-            <Badge className="bg-yellow-50 text-yellow-800 border-yellow-200 hover:bg-yellow-50">Pricing</Badge>
-            <h2 className="text-4xl md:text-5xl font-black tracking-tight text-slate-900">
+          <div className="text-center mb-16 space-y-4">
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-amber-400/70">Pricing</p>
+            <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white">
               Simple, transparent pricing
             </h2>
-            <p className="text-lg text-slate-500">No hidden fees. No contracts. Cancel anytime.</p>
+            <p className="text-white/40 text-lg">No hidden fees. No contracts. Cancel anytime.</p>
           </div>
 
           {plansLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-8 w-8 animate-spin text-yellow-500" />
+            <div className="flex justify-center py-16">
+              <Loader2 className="h-8 w-8 animate-spin text-amber-400/50" />
             </div>
           ) : (
-            <div className="grid md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+            <div className="grid md:grid-cols-2 gap-5 max-w-3xl mx-auto">
               {plans.map(plan => {
                 const isGold = plan.tier === "gold"
                 const enabledFeatures = Object.entries(plan.features).filter(([, v]) => v)
                 const disabledFeatures = Object.entries(plan.features).filter(([, v]) => !v)
-
                 return (
                   <div key={plan.id} className={`relative rounded-3xl overflow-hidden ${
                     isGold
-                      ? "bg-gradient-to-b from-slate-900 to-slate-800 text-white shadow-2xl shadow-slate-900/20"
-                      : "bg-white border border-slate-200 shadow-sm"
+                      ? "border border-amber-400/20 bg-gradient-to-b from-amber-400/5 to-transparent"
+                      : "border border-white/5 bg-white/[0.02]"
                   }`}>
                     {isGold && (
-                      <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-yellow-400 via-amber-400 to-orange-400" />
+                      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-amber-400/60 to-transparent" />
                     )}
                     <div className="p-8">
-                      {/* Plan name */}
-                      <div className="flex items-center justify-between mb-6">
+                      <div className="flex items-start justify-between mb-6">
                         <div>
-                          <h3 className={`text-lg font-bold ${isGold ? "text-white" : "text-slate-900"}`}>{plan.name}</h3>
-                          <p className={`text-sm mt-0.5 ${isGold ? "text-slate-400" : "text-slate-500"}`}>{plan.description}</p>
+                          <h3 className="text-xl font-bold text-white">{plan.name}</h3>
+                          <p className="text-sm text-white/30 mt-1">{plan.description}</p>
                         </div>
                         {isGold && (
-                          <Badge className="bg-yellow-400/20 text-yellow-300 border-yellow-400/30 hover:bg-yellow-400/20">Popular</Badge>
+                          <span className="text-[10px] font-bold uppercase tracking-widest px-3 py-1 rounded-full bg-amber-400/10 text-amber-400 border border-amber-400/20">
+                            Popular
+                          </span>
                         )}
                       </div>
 
-                      {/* Price */}
                       <div className="mb-8">
                         {plan.price === 0 ? (
                           <div className="flex items-baseline gap-2">
-                            <span className={`text-5xl font-black ${isGold ? "text-white" : "text-slate-900"}`}>Free</span>
-                            <span className={`text-sm ${isGold ? "text-slate-400" : "text-slate-500"}`}>forever</span>
+                            <span className="text-5xl font-black text-white">Free</span>
+                            <span className="text-white/30 text-sm">forever</span>
                           </div>
                         ) : (
                           <div className="flex items-baseline gap-1">
-                            <span className={`text-lg font-medium ${isGold ? "text-slate-400" : "text-slate-500"}`}>₱</span>
-                            <span className={`text-5xl font-black ${isGold ? "text-white" : "text-slate-900"}`}>{plan.price.toLocaleString()}</span>
-                            <span className={`text-sm ${isGold ? "text-slate-400" : "text-slate-500"}`}>/month</span>
+                            <span className="text-white/40 text-lg">₱</span>
+                            <span className="text-5xl font-black text-white">{plan.price.toLocaleString()}</span>
+                            <span className="text-white/30 text-sm">/month</span>
                           </div>
                         )}
                       </div>
 
-                      {/* CTA */}
                       <Link href="/subscription">
-                        <Button className={`w-full h-12 rounded-xl font-semibold text-base mb-8 ${
+                        <Button className={`w-full h-12 rounded-xl font-semibold text-sm mb-8 ${
                           isGold
-                            ? "bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-500 hover:to-amber-600 text-slate-900 shadow-lg shadow-yellow-500/20"
-                            : "bg-slate-900 hover:bg-slate-800 text-white"
+                            ? "bg-amber-400 hover:bg-amber-300 text-black shadow-[0_0_30px_rgba(251,191,36,0.2)]"
+                            : "bg-white/5 hover:bg-white/10 text-white border border-white/10"
                         }`}>
                           {plan.price === 0 ? "Get Started Free" : "Subscribe Now"}
                           <ArrowRight className="h-4 w-4 ml-2" />
                         </Button>
                       </Link>
 
-                      {/* Features */}
-                      <div className={`space-y-3 pt-6 border-t ${isGold ? "border-slate-700" : "border-slate-100"}`}>
-                        <p className={`text-xs font-semibold uppercase tracking-wider mb-4 ${isGold ? "text-slate-400" : "text-slate-400"}`}>
+                      <div className="space-y-3 pt-6 border-t border-white/5">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/20 mb-4">
                           What&apos;s included
                         </p>
                         {enabledFeatures.map(([k]) => (
                           <div key={k} className="flex items-center gap-3">
-                            <div className={`h-5 w-5 rounded-full flex items-center justify-center shrink-0 ${isGold ? "bg-yellow-400/20" : "bg-emerald-100"}`}>
-                              <Check className={`h-3 w-3 ${isGold ? "text-yellow-400" : "text-emerald-600"}`} />
+                            <div className="h-4 w-4 rounded-full bg-amber-400/10 flex items-center justify-center shrink-0">
+                              <Check className="h-2.5 w-2.5 text-amber-400" />
                             </div>
-                            <span className={`text-sm ${isGold ? "text-slate-300" : "text-slate-700"}`}>{featureLabels[k] || k}</span>
+                            <span className="text-sm text-white/50">{featureLabels[k] || k}</span>
                           </div>
                         ))}
                         {disabledFeatures.map(([k]) => (
-                          <div key={k} className="flex items-center gap-3 opacity-40">
-                            <div className={`h-5 w-5 rounded-full flex items-center justify-center shrink-0 ${isGold ? "bg-slate-700" : "bg-slate-100"}`}>
-                              <span className="text-[10px]">✕</span>
+                          <div key={k} className="flex items-center gap-3 opacity-25">
+                            <div className="h-4 w-4 rounded-full bg-white/5 flex items-center justify-center shrink-0">
+                              <span className="text-[8px] text-white/40">✕</span>
                             </div>
-                            <span className={`text-sm line-through ${isGold ? "text-slate-500" : "text-slate-400"}`}>{featureLabels[k] || k}</span>
+                            <span className="text-sm text-white/30 line-through">{featureLabels[k] || k}</span>
                           </div>
                         ))}
                       </div>
@@ -325,35 +322,27 @@ export default function HomePage() {
             </div>
           )}
 
-          {/* Trust */}
-          <div className="flex items-center justify-center gap-8 mt-12 text-sm text-slate-400 flex-wrap">
-            <div className="flex items-center gap-2">
-              <Lock className="h-4 w-4" />
-              <span>Secure payment</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4" />
-              <span>Instant activation</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4" />
-              <span>Cancel anytime</span>
-            </div>
+          <div className="flex items-center justify-center gap-8 mt-12 text-sm text-white/20 flex-wrap">
+            {[
+              { icon: <Lock className="h-3.5 w-3.5" />, text: "Secure payment" },
+              { icon: <Zap className="h-3.5 w-3.5" />, text: "Instant activation" },
+              { icon: <Shield className="h-3.5 w-3.5" />, text: "Cancel anytime" },
+            ].map((t, i) => (
+              <div key={i} className="flex items-center gap-2">{t.icon}<span>{t.text}</span></div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          BUSINESS TYPES
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="py-24 px-4 bg-slate-50" id="business-types">
+      {/* ── BUSINESS TYPES ───────────────────────────────────────────────── */}
+      <section className="py-28 px-6 border-y border-white/5" id="business-types">
         <div className="container mx-auto max-w-5xl">
           <div className="text-center mb-16 space-y-4">
-            <Badge className="bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-50">Business Types</Badge>
-            <h2 className="text-4xl md:text-5xl font-black tracking-tight text-slate-900">Built for every Filipino store</h2>
-            <p className="text-lg text-slate-600 max-w-2xl mx-auto">Whether you run a sari-sari store, pharmacy, or online shop — Payroo adapts to your business.</p>
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-amber-400/70">Business Types</p>
+            <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white">Built for every Filipino store</h2>
+            <p className="text-white/40 max-w-xl mx-auto">Whether you run a sari-sari store, pharmacy, or online shop — Payroo adapts to your business.</p>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             {[
               { emoji: "🏪", name: "Sari-Sari Store", desc: "Retail & general merchandise" },
               { emoji: "💊", name: "Pharmacy", desc: "Drugstore & health products" },
@@ -367,98 +356,86 @@ export default function HomePage() {
               { emoji: "🥖", name: "Bakery", desc: "Bread & pastries" },
               { emoji: "📱", name: "Cellphone Shop", desc: "Gadgets & accessories" },
               { emoji: "🌾", name: "Agri Supply", desc: "Farm & garden supplies" },
-            ].map((biz) => (
-              <div key={biz.name} className="bg-white rounded-xl border p-4 hover:shadow-md transition-shadow text-center">
+            ].map(biz => (
+              <div key={biz.name} className="group rounded-2xl border border-white/5 bg-white/[0.02] p-4 hover:border-white/10 hover:bg-white/[0.04] transition-all text-center">
                 <div className="text-3xl mb-2">{biz.emoji}</div>
-                <div className="font-semibold text-sm text-slate-900">{biz.name}</div>
-                <div className="text-xs text-slate-500 mt-0.5">{biz.desc}</div>
+                <div className="font-semibold text-sm text-white/70 group-hover:text-white transition-colors">{biz.name}</div>
+                <div className="text-xs text-white/25 mt-0.5">{biz.desc}</div>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          FAQ
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="py-24 px-4" id="faq">
+      {/* ── FAQ ──────────────────────────────────────────────────────────── */}
+      <section className="py-28 px-6" id="faq">
         <div className="container mx-auto max-w-3xl">
           <div className="text-center mb-16 space-y-4">
-            <Badge className="bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-50">FAQ</Badge>
-            <h2 className="text-4xl md:text-5xl font-black tracking-tight text-slate-900">Frequently Asked Questions</h2>
+            <p className="text-xs font-bold uppercase tracking-[0.3em] text-amber-400/70">FAQ</p>
+            <h2 className="text-4xl md:text-5xl font-black tracking-tight text-white">Frequently Asked Questions</h2>
           </div>
-          <div className="space-y-4">
+          <div className="space-y-2">
             {[
               { q: "Is Payroo free to use?", a: "Yes! We offer a free Basic plan with core POS features. Upgrade to Gold or Enterprise for advanced features like AI restock, multi-user, and data export." },
               { q: "Do I need internet to use it?", a: "Payroo works offline for scanning and selling. Sales sync automatically when you're back online. Perfect for areas with unstable connection." },
               { q: "Can I use it on my phone?", a: "Absolutely! Payroo is a PWA (Progressive Web App) that works like a native app on Android and iOS. Install it from your browser — no Play Store needed." },
               { q: "Does it support barcode scanning?", a: "Yes — use your phone camera or a USB/Bluetooth barcode scanner. We support EAN-13, UPC, Code 128, and more." },
               { q: "How do I accept GCash/Maya payments?", a: "Enable E-Wallet in your dashboard. You can record cash-in, cash-out, and load transactions with automatic commission tracking." },
-              { q: "Can multiple staff use it?", a: "Yes! Gold and Enterprise plans support multiple users with role-based access (Owner, Manager, Cashier)." },
-              { q: "How do I print barcode stickers?", a: "Go to Inventory → tap any product → Barcode. You can print single tags or batch print by category. Standard 48mm × 30mm sticker size." },
-              { q: "Is my data safe?", a: "Your data is stored securely on Google Firebase with encryption. Only you and your authorized staff can access it." },
+              { q: "Can multiple staff use it?", a: "Yes! Gold and Enterprise plans support multiple users with role-based access (Owner, Sub-Admin, Cashier) and shift time tracking." },
+              { q: "Is my data safe?", a: "Your data is stored securely on PostgreSQL with encryption. Only you and your authorized staff can access it." },
             ].map((item, i) => (
-              <details key={i} className="group bg-white border rounded-xl overflow-hidden">
-                <summary className="flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 transition-colors">
-                  <span className="font-semibold text-sm text-slate-900 pr-4">{item.q}</span>
-                  <ChevronRight className="h-4 w-4 text-slate-400 group-open:rotate-90 transition-transform flex-shrink-0" />
+              <details key={i} className="group rounded-2xl border border-white/5 bg-white/[0.02] overflow-hidden hover:border-white/10 transition-colors">
+                <summary className="flex items-center justify-between p-5 cursor-pointer hover:bg-white/[0.02] transition-colors list-none">
+                  <span className="font-semibold text-sm text-white/70 group-open:text-white pr-4 transition-colors">{item.q}</span>
+                  <ChevronRight className="h-4 w-4 text-white/20 group-open:rotate-90 transition-transform flex-shrink-0" />
                 </summary>
-                <div className="px-4 pb-4 text-sm text-slate-600 leading-relaxed">{item.a}</div>
+                <div className="px-5 pb-5 text-sm text-white/35 leading-relaxed border-t border-white/5 pt-4">{item.a}</div>
               </details>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          AFFILIATE — Clean banner
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="py-20 px-4 bg-gradient-to-br from-emerald-600 to-teal-700 relative overflow-hidden">
-        <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-10 left-10 w-72 h-72 bg-white rounded-full blur-3xl" />
-          <div className="absolute bottom-10 right-10 w-96 h-96 bg-white rounded-full blur-3xl" />
-        </div>
-        <div className="container mx-auto max-w-4xl relative z-10 text-center space-y-6">
-          <div className="inline-flex items-center gap-2 bg-white/15 backdrop-blur-sm px-5 py-2 rounded-full">
-            <Gift className="h-4 w-4 text-white" />
-            <span className="text-sm font-semibold text-white">Affiliate Program</span>
+      {/* ── AFFILIATE ────────────────────────────────────────────────────── */}
+      <section className="py-20 px-6 border-y border-white/5">
+        <div className="container mx-auto max-w-4xl">
+          <div className="relative rounded-3xl border border-emerald-500/15 bg-emerald-500/5 p-12 md:p-16 text-center overflow-hidden">
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_60%_at_50%_50%,rgba(16,185,129,0.06),transparent)] -z-10" />
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 mb-6">
+              <Gift className="h-3.5 w-3.5 text-emerald-400" />
+              <span className="text-sm font-semibold text-emerald-400">Affiliate Program</span>
+            </div>
+            <h2 className="text-4xl md:text-5xl font-black text-white mb-4">Earn ₱150 per referral</h2>
+            <p className="text-white/40 max-w-xl mx-auto mb-8 text-lg">
+              Share Payroo with store owners. Get ₱150 for every subscription. Unlimited earnings, withdraw via GCash.
+            </p>
+            <Link href="/affiliate">
+              <Button size="lg" className="bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-8 h-13 rounded-xl shadow-[0_0_30px_rgba(16,185,129,0.2)]">
+                <Gift className="h-4 w-4 mr-2" /> Join & Start Earning
+              </Button>
+            </Link>
           </div>
-          <h2 className="text-4xl md:text-5xl font-black text-white">
-            Earn ₱150 per referral
-          </h2>
-          <p className="text-lg text-white/80 max-w-2xl mx-auto">
-            Share Payroo with store owners. Get ₱150 for every subscription. Unlimited earnings, withdraw via GCash.
-          </p>
-          <Link href="/affiliate">
-            <Button size="lg" className="bg-white text-emerald-700 hover:bg-white/90 font-bold text-base px-8 h-14 rounded-xl shadow-xl">
-              <Gift className="h-5 w-5 mr-2" /> Join & Start Earning
-            </Button>
-          </Link>
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          FINAL CTA
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <section className="py-28 px-4 bg-slate-950 relative overflow-hidden">
-        <div className="absolute inset-0 opacity-20">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-yellow-500 rounded-full blur-[200px]" />
-        </div>
-        <div className="container mx-auto max-w-3xl text-center relative z-10 space-y-8">
-          <h2 className="text-4xl md:text-6xl font-black text-white leading-tight">
+      {/* ── FINAL CTA ────────────────────────────────────────────────────── */}
+      <section className="py-32 px-6 relative overflow-hidden">
+        <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_60%_60%_at_50%_50%,rgba(251,191,36,0.06),transparent)]" />
+        <div className="container mx-auto max-w-3xl text-center space-y-8">
+          <h2 className="text-5xl md:text-6xl font-black text-white leading-tight tracking-tight">
             Ready to modernize<br />your store?
           </h2>
-          <p className="text-lg text-slate-400 max-w-xl mx-auto">
+          <p className="text-white/35 max-w-xl mx-auto text-lg">
             Join 105+ Filipino store owners already using Payroo POS to grow their business.
           </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+          <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link href="/subscription">
-              <Button size="lg" className="gap-2 bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-500 hover:to-amber-600 text-slate-900 font-bold text-base px-10 h-14 rounded-xl shadow-lg shadow-yellow-500/20">
-                <Rocket className="h-5 w-5" /> Start Free Today
+              <Button size="lg" className="gap-2 bg-amber-400 hover:bg-amber-300 text-black font-bold text-base px-10 h-13 rounded-xl shadow-[0_0_40px_rgba(251,191,36,0.25)]">
+                <Rocket className="h-4 w-4" /> Start Free Today
               </Button>
             </Link>
             <Link href="/login">
-              <Button size="lg" variant="outline" className="border-slate-700 text-slate-300 hover:bg-slate-800 text-base px-10 h-14 rounded-xl">
+              <Button size="lg" variant="outline" className="border-white/10 bg-white/5 hover:bg-white/10 text-white/70 hover:text-white text-base px-10 h-13 rounded-xl">
                 Login
               </Button>
             </Link>
@@ -466,41 +443,44 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════════════
-          FOOTER
-      ═══════════════════════════════════════════════════════════════════════ */}
-      <footer className="border-t border-slate-100 py-12 px-4 bg-white">
+      {/* ── FOOTER ───────────────────────────────────────────────────────── */}
+      <footer className="border-t border-white/5 py-14 px-6">
         <div className="container mx-auto max-w-5xl">
-          <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-8 mb-10">
+          <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-10 mb-12">
             <div>
-              <div className="flex items-center gap-2 mb-3">
-                <img src={logoUrl} alt="Payroo" className="h-8 w-8 rounded-lg object-contain" />
-                <span className="font-black text-lg text-slate-900">Payroo POS</span>
+              <div className="flex items-center gap-2.5 mb-4">
+                <img src={logoUrl} alt="Payroo" className="h-8 w-8 rounded-xl object-contain" />
+                <span className="font-black text-base text-white">Payroo POS</span>
               </div>
-              <p className="text-sm text-slate-500">Built for Filipino SMEs.<br />by MOJADOO</p>
+              <p className="text-sm text-white/25 leading-relaxed">Built for Filipino SMEs.<br />by MOJADOO</p>
             </div>
             <div>
-              <h4 className="font-semibold text-slate-900 mb-3 text-sm">Product</h4>
-              <ul className="space-y-2 text-sm text-slate-500">
-                <li><Link href="/subscription" className="hover:text-slate-900 transition-colors">Pricing</Link></li>
-                <li><Link href="/affiliate" className="hover:text-slate-900 transition-colors">Affiliate</Link></li>
+              <h4 className="font-semibold text-white/50 mb-4 text-xs uppercase tracking-widest">Product</h4>
+              <ul className="space-y-2.5 text-sm text-white/25">
+                <li><Link href="/subscription" className="hover:text-white/60 transition-colors">Pricing</Link></li>
+                <li><Link href="/affiliate" className="hover:text-white/60 transition-colors">Affiliate</Link></li>
               </ul>
             </div>
             <div>
-              <h4 className="font-semibold text-slate-900 mb-3 text-sm">Support</h4>
-              <ul className="space-y-2 text-sm text-slate-500">
-                <li><a href="mailto:support@payroo.xyz" className="hover:text-slate-900 transition-colors">Email Support</a></li>
+              <h4 className="font-semibold text-white/50 mb-4 text-xs uppercase tracking-widest">Support</h4>
+              <ul className="space-y-2.5 text-sm text-white/25">
+                <li><a href="mailto:support@payroo.xyz" className="hover:text-white/60 transition-colors">Email Support</a></li>
               </ul>
             </div>
             <div>
-              <h4 className="font-semibold text-slate-900 mb-3 text-sm">Account</h4>
-              <ul className="space-y-2 text-sm text-slate-500">
-                <li><Link href="/login" className="hover:text-slate-900 transition-colors">Login</Link></li>
+              <h4 className="font-semibold text-white/50 mb-4 text-xs uppercase tracking-widest">Account</h4>
+              <ul className="space-y-2.5 text-sm text-white/25">
+                <li><Link href="/login" className="hover:text-white/60 transition-colors">Login</Link></li>
+                <li><Link href="/subscription" className="hover:text-white/60 transition-colors">Register</Link></li>
               </ul>
             </div>
           </div>
-          <div className="border-t border-slate-100 pt-8 text-center text-sm text-slate-400">
+          <div className="border-t border-white/5 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-white/15">
             <p>© {new Date().getFullYear()} Payroo POS by MOJADOO. All rights reserved.</p>
+            <div className="flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>All systems operational</span>
+            </div>
           </div>
         </div>
       </footer>
