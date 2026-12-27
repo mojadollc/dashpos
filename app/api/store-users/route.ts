@@ -77,7 +77,7 @@ export async function PATCH(req: NextRequest) {
     if (pin !== undefined && item.role === "owner" && item.mainExternalId) {
       await prisma.storeUser.updateMany({
         where: { mainExternalId: item.mainExternalId, role: "owner", id: { not: id } },
-        data: { pin: String(pin).trim(), updatedAt: new Date() },
+        data: { pin: String(pin).trim() },
       }).catch(() => {})
     }
 

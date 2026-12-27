@@ -25,14 +25,12 @@ export async function POST(req: NextRequest) {
     // StoreUser.mainExternalId links all branch owners back to the HQ store
     const updated = await prisma.storeUser.updateMany({
       where: { mainExternalId: mainStoreId, role: "owner" },
-      data: { pin: tempPin, updatedAt: new Date() },
+      data: { pin: tempPin },
     })
 
-    // Also update any owner rows where externalId = mainStoreId (covers cases
-    // where mainExternalId was not set correctly on older records)
     const updatedFallback = await prisma.storeUser.updateMany({
       where: { externalId: mainStoreId, role: "owner", mainExternalId: "" },
-      data: { pin: tempPin, updatedAt: new Date() },
+      data: { pin: tempPin },
     })
 
     const totalUpdated = updated.count + updatedFallback.count
