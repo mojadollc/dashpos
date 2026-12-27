@@ -48,25 +48,29 @@ Each store owner subscribes to a plan (Basic, Gold, or Enterprise) and gets thei
 
 ## 2. Authentication & User Roles
 
+> For full multi-branch auth details see [`docs/MULTI_BRANCH_AUTH.md`](./MULTI_BRANCH_AUTH.md)
+
 ### How it works
 
 There are two separate login flows:
 
-**Store Owner Login** (`/dashboard`)
-- Authenticates with email + 6-digit PIN
+**Store Owner Login** (`/login` → Owner tab)
+- Authenticates with **email or any store ID** + 4-digit PIN
 - Email must match a `CustomerSubscription` record in the database
-- On success, a session is written to `localStorage` containing the `storeId`, subscription tier, features, and expiry date
+- On success, a `UserSession` row is created in the DB and the token is stored in `localStorage`
 - Redirects to `/pos` after login
 
-**Staff / Cashier Login** (`/login`)
+**Staff / Cashier Login** (`/login` → Staff tab)
 - Authenticates with username + PIN against the `StoreUser` table
-- The `externalId` on `StoreUser` links them to the correct store
-- Staff sessions are also stored in `localStorage`
+- Cross-branch lookup: a cashier created under the main store can log into any branch
+- If multiple branches exist, a **branch picker** is shown before entering the POS
 
 **Forgot PIN**
-- Owner can request a temporary PIN via email
-- A `PinReset` record is created with a 1-hour expiry
-- The temp PIN is emailed via SMTP (Gmail App Password)
+- Owner enters their registered email on the login page
+- A random 4-digit temporary PIN is generated
+- PIN is updated on **all owner rows across all branches** (via `mainExternalId`)
+- All active sessions are revoked on all devices
+- Email is sent listing **all store IDs** and confirming the PIN works on all of them
 
 ### Roles
 
@@ -77,10 +81,13 @@ There are two separate login flows:
 | `cashier` | POS only by default; reports are read-only; cannot void sales |
 
 ### Session Management
-- Sessions are stored in `localStorage` as `pos_session` (JSON)
-- Subscription status is checked on every POS page load
-- If subscription is expired, the POS is locked with a renewal prompt
-- Sessions expire based on the subscription `endDate`
+- On login, a `UserSession` row is created in PostgreSQL with a 180-day TTL
+- The session token (UUID) is stored in `localStorage` as `pos_session_token`
+- No sensitive user data is stored client-side — only the token
+- Every 60 minutes the client calls `GET /api/auth/verify?token=<token>` to validate
+- On logout, `POST /api/auth/logout` deletes the session row from the DB immediately
+- DB errors (503) → stay logged in, retry in 10 minutes (never false-logout)
+- Startup grace period of 5 minutes prevents logout on cold boot / slow DB
 
 ---
 
@@ -532,13 +539,27 @@ Per-user feature overrides allow restricting or granting specific features regar
 
 ## 18. Branch Management
 
+> For full multi-branch auth and PIN details see [`docs/MULTI_BRANCH_AUTH.md`](./MULTI_BRANCH_AUTH.md)
+
 Manage multiple store branches under one owner account.
 
 ### How it Works
-- The main store's `externalId` is the parent
-- Branch stores have their own `externalId` (separate subscription)
-- Branches are linked via `StoreBranch` records
+- The main store's `externalId` is the HQ (e.g. `8807`)
+- Branch stores have their own `externalId` (e.g. `8808`) with a separate `CustomerSubscription`
+- Branches are linked via `StoreBranch` records (`mainExternalId` → `branchExternalId`)
+- Every `StoreUser` has a `mainExternalId` field pointing to the HQ — this is how the system groups all users under one owner
 - The `BranchSwitcher` component in the navbar lets the owner switch between branches
+
+### Owner PIN across branches
+- The owner has **one PIN** that works on all branches
+- Logging in with store ID `8807` or `8808` both work with the same PIN
+- PIN reset and PIN changes are automatically synced to all branch owner rows
+
+### Cashier access across branches
+- Cashiers are created once under the main store
+- On login, if multiple branches exist, a **branch picker** is shown
+- The cashier selects which branch they are working at for that shift
+- A `CashierShift` record is created for the selected branch
 
 ### Branch Operations
 - Add new branch (links an existing subscription as a branch)
