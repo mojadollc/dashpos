@@ -132,27 +132,27 @@ export default function LoginPage() {
       if (!res.ok) {
         showToast({ title: "Login failed", description: data.error || "Check your credentials.", variant: "destructive" })
         setPin("")
+        setLoading(false)
         return
       }
 
       const { user, token, mainStoreId, branches: availableBranches } = data
 
-      // If cashier has multiple branches → show branch picker
       if (availableBranches && availableBranches.length > 1) {
         setPendingUser(user)
         setPendingToken(token)
         setPendingMainId(mainStoreId)
         setBranches(availableBranches)
         setStep("branch")
+        setLoading(false)
         return
       }
 
-      // Single branch or no branches — login directly
       const storeId = data.activeStoreId || user.externalId
       await finalizeLogin(user, token, storeId, mainStoreId || storeId)
     } catch (err: any) {
       showToast({ title: "Login failed", description: err.message, variant: "destructive" })
-    } finally {
+      setPin("")
       setLoading(false)
     }
   }
@@ -171,6 +171,7 @@ export default function LoginPage() {
       if (!res.ok) {
         showToast({ title: "Login failed", description: data.error || "Check your credentials.", variant: "destructive" })
         setPin("")
+        setLoading(false)
         return
       }
       const { user, token } = data
@@ -178,13 +179,14 @@ export default function LoginPage() {
       await finalizeLogin(user, token, storeId, storeId)
     } catch (err: any) {
       showToast({ title: "Login failed", description: err.message, variant: "destructive" })
-    } finally {
+      setPin("")
       setLoading(false)
     }
   }
 
   // ── Numpad ──────────────────────────────────────────────────────────────────
   const pressKey = (key: string) => {
+    if (loading) return
     setActiveKey(key)
     setTimeout(() => setActiveKey(null), 120)
     if (key === "⌫") {
@@ -193,7 +195,7 @@ export default function LoginPage() {
       const next = pin + key
       setPin(next)
       if (next.length === PIN_LENGTH) {
-        setTimeout(() => loginMode === "staff" ? handleStaffSubmit(next) : handleOwnerSubmit(next), 200)
+        setTimeout(() => loginMode === "staff" ? handleStaffSubmit(next) : handleOwnerSubmit(next), 150)
       }
     }
   }
@@ -397,7 +399,7 @@ export default function LoginPage() {
                   key={i}
                   type="button"
                   disabled={loading}
-                  onPointerDown={() => pressKey(key)}
+                  onPointerDown={() => { if (!loading) pressKey(key) }}
                   className={`h-16 rounded-2xl text-[22px] font-bold transition-all duration-100 select-none active:scale-95 ${
                     key === "⌫"
                       ? "bg-amber-900/10 text-amber-900/60 text-[18px]"

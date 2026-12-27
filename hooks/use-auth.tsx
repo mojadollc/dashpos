@@ -18,10 +18,10 @@ interface AuthState {
 }
 
 const SESSION_TOKEN_KEY = "pos_session_token"
-const VERIFY_INTERVAL_MS  = 30 * 60 * 1000  // 30 minutes — POS machines stay on all day
-const VERIFY_COOLDOWN_MS  = 15 * 60 * 1000  // skip re-check if last check < 15 min ago
-const VERIFY_RETRY_DELAY_MS = 2 * 60 * 1000 // wait 2 min before retrying after network error
-const STARTUP_GRACE_MS    = 60 * 1000       // never logout within 60s of app start (handles cold boot)
+const VERIFY_INTERVAL_MS  = 60 * 60 * 1000  // 60 minutes — POS machines stay on all day
+const VERIFY_COOLDOWN_MS  = 45 * 60 * 1000  // skip re-check if last check < 45 min ago
+const VERIFY_RETRY_DELAY_MS = 10 * 60 * 1000 // wait 10 min before retrying after network error
+const STARTUP_GRACE_MS    = 5 * 60 * 1000   // never logout within 5 min of app start (handles cold boot)
 
 const AuthContext = createContext<AuthState>({
   user: null, loading: true,
@@ -140,10 +140,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Server returned an error body — stay logged in
         if (error) { lastErrorAtRef.current = Date.now(); return }
         lastCheckedAtRef.current = Date.now()
-        if (valid === false) {
-          // Server explicitly says token is invalid — only then logout
-          logout()
-          router.replace("/login")
+        if (valid === false && !error) {
+          // Server explicitly says token is invalid — double-check before logging out
+          // by doing one more verify to avoid false positives from transient errors
+          try {
+            const recheck = await fetch(`/api/auth/verify?token=${tokenRef.current}`, { cache: "no-store" })
+            if (recheck.ok) {
+              const recheckData = await recheck.json()
+              if (recheckData.valid === false && !recheckData.error) {
+                logout()
+                router.replace("/login")
+                return
+              }
+            }
+          } catch { /* network error on recheck — stay logged in */ }
         } else if (freshUser) {
           setUser(freshUser)
         }
