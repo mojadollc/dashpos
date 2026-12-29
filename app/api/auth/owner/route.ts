@@ -11,48 +11,56 @@ export async function POST(req: NextRequest) {
     const identifier = email.toLowerCase().trim()
     const isStoreId = /^\d+$/.test(identifier)
 
-    // If logging in with store ID, check storeUser directly first
     if (isStoreId) {
-      // Try exact match first (owner row has externalId = identifier)
+      // 1. Exact match — owner row externalId = identifier
       let owner = await prisma.storeUser.findFirst({
         where: { externalId: identifier, role: "owner", pin: pin.trim(), isActive: true },
-      })
-      // Fallback: branch store — owner row lives under HQ externalId
-      // Also handles case where owner row has wrong/blank externalId but correct mainExternalId
+      }).catch(() => null)
+
+      // 2. Branch fallback — look up HQ via StoreBranch
       if (!owner) {
         const branch = await prisma.storeBranch.findFirst({
           where: { branchExternalId: identifier },
           select: { mainExternalId: true },
-        })
+        }).catch(() => null)
+
         if (branch?.mainExternalId) {
-          // Try by mainExternalId first (newer rows)
+          // Try mainExternalId field (newer rows)
           owner = await prisma.storeUser.findFirst({
             where: { mainExternalId: branch.mainExternalId, role: "owner", pin: pin.trim(), isActive: true },
-          })
-          // Also try by externalId = HQ id (older rows where mainExternalId may be blank)
+          }).catch(() => null)
+
+          // Try externalId = HQ id (older rows where mainExternalId column may be blank/missing)
           if (!owner) {
             owner = await prisma.storeUser.findFirst({
               where: { externalId: branch.mainExternalId, role: "owner", pin: pin.trim(), isActive: true },
-            })
+            }).catch(() => null)
           }
         }
       }
+
       if (owner) {
         const sub = await prisma.customerSubscription.findFirst({
           where: { externalId: identifier },
           orderBy: { createdAt: "desc" },
-        })
-        const mainStoreId = owner.mainExternalId || owner.externalId
+        }).catch(() => null)
+        const mainStoreId = (owner as any).mainExternalId || owner.externalId
         const token = await createSession(owner.id, deviceInfo, ip)
         prisma.cashierShift.create({
           data: { userId: owner.id, userName: owner.name, storeId: identifier, mainStoreId, deviceInfo: deviceInfo ?? null, ipAddress: ip ?? null },
         }).catch(() => {})
-        // Return owner with externalId = the store they logged into (not HQ)
         const userOut = { ...owner, externalId: identifier, mainExternalId: mainStoreId, updatedAt: owner.updatedAt.toISOString() }
         return NextResponse.json({ token, user: userOut, subscription: sub ? { ...sub, endDate: sub.endDate?.toISOString() ?? null, startDate: sub.startDate?.toISOString() ?? null, createdAt: sub.createdAt?.toISOString() ?? null, updatedAt: sub.updatedAt?.toISOString() ?? null } : null })
       }
+
+      // 3. PIN wrong — check if store exists at all to give correct error
+      const exists = await prisma.storeUser.findFirst({
+        where: { externalId: identifier, role: "owner", isActive: true },
+      }).catch(() => null)
+      if (exists) return NextResponse.json({ error: "Incorrect PIN. Please try again." }, { status: 401 })
     }
 
+    // Email path (or store ID that has no direct owner row — fall through to subscription lookup)
     const where = isStoreId ? { externalId: identifier } : { ownerEmail: identifier }
 
     let sub = await prisma.customerSubscription.findFirst({
@@ -82,8 +90,9 @@ export async function POST(req: NextRequest) {
     if (!owner) return NextResponse.json({ error: "Incorrect PIN. Please try again." }, { status: 401 })
 
     const token = await createSession(owner.id, deviceInfo, ip)
+    const mainStoreId = (owner as any).mainExternalId || sub.externalId
     prisma.cashierShift.create({
-      data: { userId: owner.id, userName: owner.name, storeId: sub.externalId, mainStoreId: owner.mainExternalId || sub.externalId, deviceInfo: deviceInfo ?? null, ipAddress: ip ?? null },
+      data: { userId: owner.id, userName: owner.name, storeId: sub.externalId, mainStoreId, deviceInfo: deviceInfo ?? null, ipAddress: ip ?? null },
     }).catch(() => {})
     return NextResponse.json({ token, user: { ...owner, updatedAt: owner.updatedAt.toISOString() }, subscription: { ...sub, endDate: sub.endDate?.toISOString() ?? null, startDate: sub.startDate?.toISOString() ?? null, createdAt: sub.createdAt?.toISOString() ?? null, updatedAt: sub.updatedAt?.toISOString() ?? null } })
   } catch (err) {
