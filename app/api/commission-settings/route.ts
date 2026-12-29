@@ -21,10 +21,12 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const { storeId, ...data } = await req.json()
+    // Never overwrite gbitsBalance/gbitsBalanceAt from commission settings saves
+    const { gbitsBalance: _b, gbitsBalanceAt: _ba, ...safeData } = data as any
     const item = await prisma.commissionSettings.upsert({
       where: { storeId },
-      update: data,
-      create: { storeId, ...DEFAULTS, ...data },
+      update: safeData,
+      create: { storeId, ...DEFAULTS, ...safeData },
     })
     return NextResponse.json({ data: item })
   } catch (err: any) {

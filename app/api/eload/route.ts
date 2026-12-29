@@ -73,25 +73,22 @@ function generateTxnId(): string {
 
 async function saveBalanceToDB(storeId: string, balance: number) {
   try {
-    await prisma.commissionSettings.upsert({
+    // Use updateMany so it's a no-op if row doesn't exist yet (avoids overwriting commission settings)
+    const r = await prisma.commissionSettings.updateMany({
       where: { storeId },
-      update: { gbitsBalance: balance, gbitsBalanceAt: new Date() },
-      create: {
-        storeId,
-        gbitsBalance: balance,
-        gbitsBalanceAt: new Date(),
-        xenditFlatFee: 10,
-        xenditVatRate: 0.12,
-        adminChargeRate: 0.01,
-        sellerCashinRate: 0.02,
-        gcashCashinRate: 0.02,
-        gcashCashoutRate: 0.02,
-        mayaCashinRate: 0.02,
-        mayaCashoutRate: 0.02,
-        eloadFeeType: "flat",
-        eloadFeeValue: 5,
-      },
+      data: { gbitsBalance: balance, gbitsBalanceAt: new Date() },
     })
+    // Row didn't exist — create it with defaults + balance
+    if (r.count === 0) {
+      await prisma.commissionSettings.create({
+        data: {
+          storeId, gbitsBalance: balance, gbitsBalanceAt: new Date(),
+          xenditFlatFee: 10, xenditVatRate: 0.12, adminChargeRate: 0.01,
+          sellerCashinRate: 0.02, gcashCashinRate: 0.02, gcashCashoutRate: 0.02,
+          mayaCashinRate: 0.02, mayaCashoutRate: 0.02, eloadFeeType: "flat", eloadFeeValue: 5,
+        },
+      })
+    }
     console.log("[eload] balance saved to DB:", balance, "for storeId:", storeId)
   } catch (e) {
     console.error("[eload] failed to save balance to DB:", e)
