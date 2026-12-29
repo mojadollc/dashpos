@@ -9,6 +9,32 @@ export async function GET(req: NextRequest) {
 
   const storeId = req.nextUrl.searchParams.get("storeId")
   const email   = req.nextUrl.searchParams.get("email")
+  const all     = req.nextUrl.searchParams.get("all")
+
+  // Check ALL stores — find subscriptions with missing owner rows
+  if (all) {
+    const subs = await prisma.customerSubscription.findMany({
+      select: { externalId: true, ownerEmail: true, ownerName: true, status: true, parentExternalId: true },
+      orderBy: { createdAt: "asc" },
+    })
+    const allExternalIds = subs.map(s => s.externalId)
+    const owners = await prisma.storeUser.findMany({
+      where: { externalId: { in: allExternalIds }, role: "owner" },
+      select: { id: true, externalId: true, name: true, pin: true, isActive: true },
+    }).catch(() => [] as any[])
+    const ownerMap = new Map(owners.map((o: any) => [o.externalId, o]))
+    const report = subs.map(s => ({
+      externalId: s.externalId,
+      ownerEmail: s.ownerEmail,
+      ownerName: s.ownerName,
+      status: s.status,
+      isBranch: !!s.parentExternalId,
+      hasOwnerRow: ownerMap.has(s.externalId),
+      ownerRow: ownerMap.get(s.externalId) ?? null,
+    }))
+    const missing = report.filter(r => !r.hasOwnerRow)
+    return NextResponse.json({ total: subs.length, missingOwnerRow: missing.length, missing, all: report })
+  }
 
   // Look up by email — shows ALL owner rows across all branches
   if (email) {
