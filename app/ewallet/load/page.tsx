@@ -166,10 +166,16 @@ export default function ELoadPage() {
     loadSkus()
 
     if (isAdminStore) {
+      // Show saved balance instantly from DB, then refresh live in background
+      fetch(`/api/eload?action=saved-balance&storeId=${sid}`)
+        .then(r => r.json())
+        .then(data => { if (data.balance != null) setGbitsApiBalance(data.balance) })
+        .catch(() => {})
+      // Live refresh in background — updates DB and state when done
       fetch(`/api/eload?action=balance&storeId=${sid}`)
         .then(r => r.json())
-        .then(data => { setGbitsApiBalance(data.balance ?? 0) })
-        .catch(() => { setGbitsApiBalance(0) })
+        .then(data => { if (data.balance != null) setGbitsApiBalance(data.balance) })
+        .catch(() => {})
     } else {
       fetch(`/api/eload-wallet?storeId=${sid}`)
         .then(r => r.json())
@@ -188,7 +194,7 @@ export default function ELoadPage() {
     if (isAdminStore) {
       fetch(`/api/eload?action=balance&storeId=${sid}`)
         .then(r => r.json())
-        .then(data => { setGbitsApiBalance(data.balance ?? 0) })
+        .then(data => { if (data.balance != null) setGbitsApiBalance(data.balance) })
         .catch(() => {})
     } else {
       fetch(`/api/eload-wallet?storeId=${sid}`)

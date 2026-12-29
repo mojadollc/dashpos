@@ -71,28 +71,43 @@ function generateTxnId(): string {
   return `${GBITS_BUSINESS_CODE}${date}${rand}`
 }
 
-async function saveBalanceToDB(storeId: string, balance: number) {
+// ── Persistent GBits balance stored in AdminConfig (never wiped by commission settings) ──
+const GBITS_BALANCE_KEY = "gbits_balance"
+
+async function saveBalanceToDB(_storeId: string, balance: number) {
   try {
-    // Use updateMany so it's a no-op if row doesn't exist yet (avoids overwriting commission settings)
-    const r = await prisma.commissionSettings.updateMany({
-      where: { storeId },
-      data: { gbitsBalance: balance, gbitsBalanceAt: new Date() },
+    // Primary: AdminConfig singleton — completely independent of commission settings
+    const existing = await prisma.adminConfig.findUnique({ where: { id: "__admin__" } })
+    const config = (existing?.config as any) ?? {}
+    await prisma.adminConfig.upsert({
+      where: { id: "__admin__" },
+      update: { config: { ...config, [GBITS_BALANCE_KEY]: balance, gbits_balance_at: new Date().toISOString() } },
+      create: { id: "__admin__", config: { [GBITS_BALANCE_KEY]: balance, gbits_balance_at: new Date().toISOString() } },
     })
-    // Row didn't exist — create it with defaults + balance
-    if (r.count === 0) {
-      await prisma.commissionSettings.create({
-        data: {
-          storeId, gbitsBalance: balance, gbitsBalanceAt: new Date(),
-          xenditFlatFee: 10, xenditVatRate: 0.12, adminChargeRate: 0.01,
-          sellerCashinRate: 0.02, gcashCashinRate: 0.02, gcashCashoutRate: 0.02,
-          mayaCashinRate: 0.02, mayaCashoutRate: 0.02, eloadFeeType: "flat", eloadFeeValue: 5,
-        },
-      })
-    }
-    console.log("[eload] balance saved to DB:", balance, "for storeId:", storeId)
+    // Secondary: also update commissionSettings if row already exists (for legacy reads)
+    await prisma.commissionSettings.updateMany({
+      where: { storeId: _storeId },
+      data: { gbitsBalance: balance, gbitsBalanceAt: new Date() },
+    }).catch(() => {})
+    console.log("[eload] balance saved to DB:", balance)
   } catch (e) {
     console.error("[eload] failed to save balance to DB:", e)
   }
+}
+
+async function loadBalanceFromDB(storeId: string): Promise<number | null> {
+  try {
+    // Primary: AdminConfig
+    const admin = await prisma.adminConfig.findUnique({ where: { id: "__admin__" } })
+    const val = (admin?.config as any)?.[GBITS_BALANCE_KEY]
+    if (val != null && !isNaN(Number(val))) return Number(val)
+  } catch {}
+  try {
+    // Fallback: commissionSettings
+    const s = await prisma.commissionSettings.findUnique({ where: { storeId } })
+    if (s?.gbitsBalance != null) return s.gbitsBalance
+  } catch {}
+  return null
 }
 
 function extractBalance(data: any): number | null {
@@ -212,17 +227,24 @@ export async function GET(req: NextRequest) {
       const { balance: liveBalance, probeResults } = await fetchGbitsBalance()
       if (liveBalance != null) {
         await saveBalanceToDB(storeId, liveBalance)
-        return NextResponse.json({ balance: liveBalance })
+        return NextResponse.json({ balance: liveBalance, source: "live" })
       }
-      // Fall back to last known balance from DB
-      const settings = await prisma.commissionSettings.findUnique({ where: { storeId } })
-      console.warn("[eload] all balance probes failed, returning DB fallback:", settings?.gbitsBalance, "probes:", JSON.stringify(probeResults))
-      return NextResponse.json({ balance: settings?.gbitsBalance ?? null })
+      // Fall back to last known balance from DB (AdminConfig primary, commissionSettings secondary)
+      const dbBalance = await loadBalanceFromDB(storeId)
+      console.warn("[eload] all balance probes failed, returning DB fallback:", dbBalance, "probes:", JSON.stringify(probeResults))
+      return NextResponse.json({ balance: dbBalance, source: "db" })
     }
 
     if (action === "debug-balance") {
       const { balance, probeResults } = await fetchGbitsBalance()
-      return NextResponse.json({ balance, probeResults })
+      const dbBalance = await loadBalanceFromDB(storeId)
+      return NextResponse.json({ balance, dbBalance, probeResults })
+    }
+
+    // Return last saved balance from DB instantly (no GBits API call)
+    if (action === "saved-balance") {
+      const dbBalance = await loadBalanceFromDB(storeId)
+      return NextResponse.json({ balance: dbBalance, source: "db" })
     }
 
     // SKU fetch — force=true bypasses cache (used by refresh button)
